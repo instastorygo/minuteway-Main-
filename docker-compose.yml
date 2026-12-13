@@ -7,6 +7,7 @@ services:
       POSTGRES_PASSWORD: minuteway
     volumes:
       - ./data/pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U minuteway -d minuteway"]
       interval: 5s
@@ -31,6 +32,7 @@ services:
       - "12001:8000"
     volumes:
       - ./data/uploads:/app/uploads
+    restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
@@ -40,6 +42,14 @@ services:
     ports:
       - "8080:80"
       - "12000:80"
+    restart: unless-stopped
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1/ >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
 
