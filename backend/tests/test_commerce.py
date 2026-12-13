@@ -346,3 +346,27 @@ def test_seller_account_cannot_place_or_view_website_orders(client):
     assert site_orders.status_code == 403
     account_orders = client.get("/api/v1/account/orders", headers=seller_headers)
     assert account_orders.status_code == 403
+
+
+def test_guest_order_appears_after_customer_registers(client):
+    _, seller_headers, product = setup_shop(client, slug="shop-guest-history", stock=5)
+    placed = client.post(
+        "/api/v1/public/sites/shop-guest-history/orders",
+        json=order_payload(product["id"], quantity=1),
+        headers=csrf_headers(client),
+    )
+    assert placed.status_code == 201, placed.text
+
+    customer = register(client, email="asha@example.com")
+    customer_headers = auth_headers(customer["id"])
+
+    site_orders = client.get(
+        "/api/v1/public/sites/shop-guest-history/orders",
+        headers=customer_headers,
+    )
+    assert site_orders.status_code == 200, site_orders.text
+    assert site_orders.json()["total"] == 1
+
+    history = client.get("/api/v1/account/orders", headers=customer_headers)
+    assert history.status_code == 200, history.text
+    assert history.json()["total"] == 1

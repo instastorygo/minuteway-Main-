@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { EmptyState, ErrorNote, PageLoader } from '../../components/ui'
+import { titleCase } from '../../lib/format'
 import type { AppListing } from '../../lib/types'
 import { useApi } from '../../lib/useApi'
 
@@ -22,7 +23,7 @@ export default function Apps() {
           {data.map((app) => (
             <div className="card" key={app.id}>
               <div className="row-between">
-                <div className="badge badge-teal">{app.category || 'App'}</div>
+                <div className="badge badge-teal">{titleCase(app.category || 'App')}</div>
                 <span className="small muted">{app.install_count} installs</span>
               </div>
               <h3 style={{ marginTop: '0.7rem' }}>{app.name}</h3>

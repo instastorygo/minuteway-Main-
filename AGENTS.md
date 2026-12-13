@@ -84,6 +84,10 @@ docker compose up --build
 - The marketplace stays enquiry-only: `/discover`, `/basket` and product pages create enquiries, never payments or checkout. Checkout exists only on `/site/:slug/checkout`.
 - Buyer and seller roles are separate. Buyer enquiry APIs (`POST/GET /enquiries`, buyer detail/handoff/cancel/message) reject seller accounts with 403. Seller accounts are redirected from buyer marketplace pages (`/`, `/discover`, products, sellers, basket, requirements, saved, orders) to `/seller`. The seller dashboard shows incoming `Buyer enquiries`; enquiries created by a seller account are filtered out of the seller inbox and analytics. A seller who wants to buy must use a separate customer account.
 - Seller website logins are separate too. `/site/:slug/login` is the customer login, never advertises a seller login, and rejects seller credentials. Sellers open `/site/:slug/admin` from the seller dashboard `Website` page or the storefront `Seller admin` link. The `Buyer login` setting in `seller/Website.tsx` controls `require_login` (customer login required vs guest checkout). Website checkout, site order history and `/account/orders` are customer-only: seller/admin accounts get 403 from the public order APIs and a 'Use a customer account to buy' screen in the checkout UI.
+- Website customers manage name, phone and password at `/site/:slug/account` and `/account/profile`. The site account page also lists that seller's order history with tracking links. `GET /public/sites/{slug}/orders` and `GET /account/orders` include guest orders matched by the signed-in customer's email when `customer_user_id` is null.
+- App marketplace installs drive storefront behaviour through `App.extension_slots`: `trust-badge` renders trust signals, `order-verification` adds a handover code, `cod-fee` adds a checkout fee, and `warranty-registry` enables warranty registration. `seed_builtin_apps()` seeds approved builtins at startup; product trust identities are backfilled there too.
+- Trust records are append-only ledger entries in `trust_records`; product identities are stable by product id. Public verification lives at `/trust/{record_public_id}`, `/trust/product/{product_public_id}` and `/trust/seller/{seller_slug}`. Warranty registration uses the order's public token and requires an active warranty app.
+- Migrations `apps001` adds app metadata, extensions, trust and warranty tables; `merge001` merges that branch with `external001`.
 - Categories are admin-managed. Deactivate instead of deleting when products may reference them.
 - Uploads are validated for content type and size.
 - Keep the design system in `frontend/src/styles.css`; avoid adding a UI framework.
@@ -148,7 +152,9 @@ Copy `backend/.env.example` to `backend/.env` for local work. Key variables:
 
 ## Local environment note
 
-If the app returns **Bad Gateway**, Docker has usually stopped. Start the daemon with `sudo setsid dockerd > /tmp/dockerd.log 2>&1 < /dev/null &`, then `sudo docker compose up -d`. Compose bind-mounts `./data/pgdata` and `./data/uploads`, so database and uploads survive a daemon restart. If the database is empty, restore demo data with `sudo docker compose exec -T backend python -m scripts.seed_demo` (all demo passwords `MinuteWay123!`).
+If the app returns **Bad Gateway**, Docker has usually stopped. Run `scripts/start.sh` to start the daemon, the compose stack, the keepalive and the watchdog. Compose bind-mounts `./data/pgdata` and `./data/uploads`, so database and uploads survive a daemon restart. If the database is empty, restore demo data with `sudo docker compose exec -T backend python -m scripts.seed_demo` (all demo passwords `MinuteWay123!`).
+
+The sandbox runtime has a 20-minute idle timeout (`OH_RUNTIME_IDLE_TIMEOUT_SECONDS=1200`). `scripts/keepalive.sh` creates a no-op reaction event every 10 minutes to keep the runtime alive; `scripts/watchdog.sh` restarts Docker and compose if they stop. A sandbox reset kills all processes, including these scripts. The `~/.bashrc` and `~/.profile` autostart block runs `scripts/start.sh` on the next shell after a reset. For true 24/7 uptime, deploy the app to external hosting instead of relying on the sandbox.
 
 ## Theme
 

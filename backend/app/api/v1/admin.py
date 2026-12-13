@@ -11,6 +11,7 @@ from app.core.errors import NotFound, ValidationError
 from app.core.utils import paginate, unique_slug, utcnow
 from app.models import (
     App,
+    AppInstallation,
     AuditLog,
     Category,
     Enquiry,
@@ -23,8 +24,10 @@ from app.models import (
     Report,
     Seller,
     SellerWebsite,
+    TrustRecord,
     User,
     VerificationRequest,
+    WarrantyRegistration,
 )
 from app.schemas.models import (
     AdminStatsOut,
@@ -41,12 +44,14 @@ from app.schemas.models import (
     ReportOut,
     ReportResolveIn,
     SellerStatusIn,
+    TrustRecordOut,
     UserOut,
     VerificationDecisionIn,
     VerificationOut,
 )
 from app.services import audit
 from app.services.notifications import notify
+from app.services.trust_engine import record_seller_verification
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -360,6 +365,7 @@ def verification_decision(
         seller.verification_status = "rejected"
         request.rejection_reason = payload.reason.strip() or "Documents did not meet our requirements."
         body = f"Your verification was rejected: {request.rejection_reason}"
+    record_seller_verification(db, seller, request.id, request.status, admin.id)
     notify(db, seller.user_id, "verification.reviewed", "Verification decision", body, "/seller/verification")
     audit.record(
         db, admin, "admin.verification_decision", "verification", request.id,
@@ -523,6 +529,93 @@ def review_app(
     )
     db.commit()
     return AppOut.model_validate(app)
+
+
+@router.get("/trust", response_model=Page[TrustRecordOut])
+def trust_records(
+    _admin: CurrentAdmin,
+    db: Session = Depends(get_db),
+    subject_type: str | None = Query(default=None, max_length=30),
+    status: str | None = Query(default=None, max_length=20),
+    seller_id: str | None = Query(default=None, max_length=36),
+    q: str | None = Query(default=None, max_length=120),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=25, ge=1, le=100),
+):
+    query = db.query(TrustRecord)
+    if subject_type:
+        query = query.filter(TrustRecord.subject_type == subject_type)
+    if status:
+        query = query.filter(TrustRecord.status == status)
+    if seller_id:
+        query = query.filter(TrustRecord.seller_id == seller_id)
+    if q:
+        like = f"%{q.strip()}%"
+        query = query.filter(
+            or_(
+                TrustRecord.title.ilike(like),
+                TrustRecord.summary.ilike(like),
+                TrustRecord.public_id.ilike(like),
+                TrustRecord.subject_id.ilike(like),
+            )
+        )
+    query = query.order_by(TrustRecord.created_at.desc())
+    rows, total = paginate(query, page, page_size)
+    pages = max(1, math.ceil(total / page_size))
+    return Page[TrustRecordOut](
+        items=[TrustRecordOut.model_validate(row) for row in rows],
+        total=total, page=page, page_size=page_size, pages=pages,
+    )
+
+
+@router.get("/trust/summary")
+def trust_summary(_admin: CurrentAdmin, db: Session = Depends(get_db)):
+    by_status = dict(
+        db.query(TrustRecord.status, func.count(TrustRecord.id))
+        .group_by(TrustRecord.status)
+        .all()
+    )
+    by_type = dict(
+        db.query(TrustRecord.subject_type, func.count(TrustRecord.id))
+        .group_by(TrustRecord.subject_type)
+        .all()
+    )
+    return {
+        "records": sum(by_status.values()),
+        "by_status": by_status,
+        "by_subject_type": by_type,
+        "warranties": db.query(WarrantyRegistration).count(),
+        "verified_sellers": db.query(Seller).filter(Seller.verification_status == "verified").count(),
+    }
+
+
+@router.get("/apps/{app_id}/installations")
+def app_installations(app_id: str, _admin: CurrentAdmin, db: Session = Depends(get_db)):
+    app = db.get(App, app_id)
+    if not app:
+        raise NotFound("App not found")
+    rows = (
+        db.query(AppInstallation)
+        .filter(AppInstallation.app_id == app_id)
+        .order_by(AppInstallation.installed_at.desc())
+        .all()
+    )
+    return {
+        "app_id": app.id,
+        "app_name": app.name,
+        "installations": [
+            {
+                "id": row.id,
+                "seller_id": row.seller_id,
+                "status": row.status,
+                "enabled": row.enabled,
+                "version": row.installed_version,
+                "last_error": row.last_error,
+                "installed_at": row.installed_at,
+            }
+            for row in rows
+        ],
+    }
 
 
 @router.get("/enquiries", response_model=Page[dict])

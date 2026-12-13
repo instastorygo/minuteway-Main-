@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ErrorNote, PageLoader, StatusBadge } from '../../components/ui'
+import { api } from '../../lib/api'
 import { formatDate, formatINR, titleCase } from '../../lib/format'
-import type { PublicOrder } from '../../lib/types'
+import type { OrderTrust, PublicOrder, Warranty } from '../../lib/types'
 import { useApi } from '../../lib/useApi'
 
 const STEPS = ['pending', 'confirmed', 'packed', 'shipped', 'delivered']
@@ -9,6 +11,35 @@ const STEPS = ['pending', 'confirmed', 'packed', 'shipped', 'delivered']
 export default function SiteOrderTracking() {
   const { slug = '', token = '' } = useParams()
   const { data, loading, error } = useApi<PublicOrder>(token ? `/public/orders/${token}` : null)
+  const { data: trust, reload: reloadTrust } = useApi<OrderTrust>(token ? `/public/orders/${token}/trust` : null)
+  const [warrantyItem, setWarrantyItem] = useState('')
+  const [serialNumber, setSerialNumber] = useState('')
+  const [warrantyNotes, setWarrantyNotes] = useState('')
+  const [warrantyBusy, setWarrantyBusy] = useState(false)
+  const [warrantyMessage, setWarrantyMessage] = useState('')
+  const [warrantyError, setWarrantyError] = useState('')
+
+  async function registerWarranty() {
+    if (!warrantyItem) return
+    setWarrantyBusy(true)
+    setWarrantyError('')
+    try {
+      const row = await api.post<Warranty>(`/public/orders/${token}/warranty`, {
+        order_item_id: warrantyItem,
+        serial_number: serialNumber,
+        notes: warrantyNotes,
+      })
+      setWarrantyMessage(`Warranty registered. Reference ${row.public_id}.`)
+      setWarrantyItem('')
+      setSerialNumber('')
+      setWarrantyNotes('')
+      await reloadTrust()
+    } catch (err) {
+      setWarrantyError(err instanceof Error ? err.message : 'Could not register warranty')
+    } finally {
+      setWarrantyBusy(false)
+    }
+  }
 
   if (loading) return <div className="container section"><PageLoader /></div>
   if (error || !data) return <div className="container section"><ErrorNote message={error ?? 'Order not found'} /></div>
@@ -16,6 +47,8 @@ export default function SiteOrderTracking() {
   const { order, seller, website } = data
   const activeIndex = Math.max(0, STEPS.indexOf(order.status))
   const cancelled = ['cancelled', 'returned'].includes(order.status)
+  const warrantyItemIds = new Set((trust?.warranties ?? []).map((row) => row.order_item_id).filter(Boolean))
+  const warrantyEligible = order.items.filter((item) => !warrantyItemIds.has(item.id))
 
   return (
     <div className="container section">
@@ -32,6 +65,23 @@ export default function SiteOrderTracking() {
           <span className="badge">{titleCase(order.payment_status)}</span>
         </div>
       </div>
+
+      {order.verification_code ? (
+        <div className="card mb-2 site-verification-card">
+          <div>
+            <span className="eyebrow">Handover verification</span>
+            <h2>{order.verification_code}</h2>
+            <p className="small muted">
+              {order.verification_status === 'verified'
+                ? 'The seller verified this code at handover.'
+                : 'Share this one-time code with the seller or delivery person when you receive the order.'}
+            </p>
+          </div>
+          <span className={`badge ${order.verification_status === 'verified' ? 'badge-teal' : 'badge-orange'}`}>
+            {titleCase(order.verification_status)}
+          </span>
+        </div>
+      ) : null}
 
       {cancelled ? (
         <div className="alert alert-warning mb-2">This order is {order.status}. Contact the seller if you need help.</div>
@@ -70,6 +120,7 @@ export default function SiteOrderTracking() {
             <div className="divider" />
             <div className="row-between"><span>Subtotal</span><span>{formatINR(order.subtotal_paise)}</span></div>
             <div className="row-between"><span>Shipping</span><span>{order.shipping_paise ? formatINR(order.shipping_paise) : 'Seller will confirm'}</span></div>
+            {order.app_fee_paise ? <div className="row-between"><span>App fees</span><span>{formatINR(order.app_fee_paise)}</span></div> : null}
             <div className="row-between" style={{ fontSize: '1.1rem', fontWeight: 800 }}><span>Total</span><span>{formatINR(order.total_paise)}</span></div>
           </div>
 
@@ -109,6 +160,60 @@ export default function SiteOrderTracking() {
           </div>
 
           <div className="card">
+            <div className="row-between">
+              <h3>Trust chain</h3>
+              <span className="badge">{trust?.records.length ?? 0} records</span>
+            </div>
+            {trust?.records.length ? (
+              <div className="site-trust-chain">
+                {trust.records.map((record) => (
+                  <div key={record.id} className="site-trust-chain-row">
+                    <span className={`badge ${record.status === 'verified' ? 'badge-teal' : record.status === 'failed' ? 'badge-red' : 'badge-orange'}`}>{titleCase(record.status)}</span>
+                    <div>
+                      <strong>{record.title || titleCase(record.event_type)}</strong>
+                      <div className="small muted">{record.summary}</div>
+                      <div className="small muted">Record {record.public_id} · {formatDate(record.created_at)}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : <p className="muted">Trust records appear here as the order moves through payment, packing and handover.</p>}
+          </div>
+
+          {trust?.warranty_enabled ? (
+            <div className="card">
+              <h3>Warranty registration</h3>
+              {trust.warranties.length ? (
+                <div className="stack" style={{ gap: '0.5rem', marginBottom: '0.75rem' }}>
+                  {trust.warranties.map((row) => (
+                    <div key={row.id} className="row-between small">
+                      <span>{row.serial_number ? `Serial ${row.serial_number}` : 'Registered item'}<div className="small muted">Ref {row.public_id}</div></span>
+                      <span className="badge badge-teal">{titleCase(row.status)}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+              {warrantyEligible.length ? (
+                <div className="stack" style={{ gap: '0.5rem' }}>
+                  <label className="small">Item
+                    <select value={warrantyItem} onChange={(event) => setWarrantyItem(event.target.value)}>
+                      <option value="">Choose an item</option>
+                      {warrantyEligible.map((item) => <option key={item.id} value={item.id}>{item.product_name}</option>)}
+                    </select>
+                  </label>
+                  <label className="small">Serial number (optional)<input value={serialNumber} onChange={(event) => setSerialNumber(event.target.value)} /></label>
+                  <label className="small">Notes<textarea rows={2} value={warrantyNotes} onChange={(event) => setWarrantyNotes(event.target.value)} /></label>
+                  {warrantyError ? <div className="alert alert-warning">{warrantyError}</div> : null}
+                  {warrantyMessage ? <div className="alert alert-success">{warrantyMessage}</div> : null}
+                  <button className="btn btn-primary" disabled={!warrantyItem || warrantyBusy} onClick={() => void registerWarranty()}>
+                    {warrantyBusy ? 'Registering…' : 'Register warranty'}
+                  </button>
+                </div>
+              ) : <p className="small muted">Every item in this order already has a warranty record.</p>}
+            </div>
+          ) : null}
+
+          <div className="card">
             <h3>Order timeline</h3>
             <div className="timeline">
               {order.events.map((event) => (
@@ -134,6 +239,7 @@ export default function SiteOrderTracking() {
             <div style={{ fontWeight: 700 }}>{seller.business_name}</div>
             <div className="small muted">{seller.city}</div>
             {website ? <Link className="link small" style={{ display: 'block' }} to={`/site/${website.slug}`}>Continue shopping on {website.name} →</Link> : null}
+            {website ? <Link className="link small" style={{ display: 'block' }} to={`/site/${website.slug}/account`}>View all my orders →</Link> : null}
             {seller.whatsapp_number ? <a className="link small" style={{ display: 'block' }} href={`https://wa.me/${seller.whatsapp_number.replace(/\D/g, '')}?text=${encodeURIComponent(`Hello ${seller.business_name}, I need help with order ${order.number}.`)}`} target="_blank" rel="noreferrer">Contact seller on WhatsApp →</a> : null}
             {seller.phone ? <a className="link small" style={{ display: 'block' }} href={`tel:${seller.phone}`}>Call {seller.phone}</a> : null}
           </div>

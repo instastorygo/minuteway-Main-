@@ -20,6 +20,7 @@ export default function MyOrders() {
           <h1 style={{ margin: 0 }}>My orders</h1>
         </div>
         <div className="row">
+          <Link className="btn btn-ghost btn-sm" to="/account/profile">Profile settings</Link>
           <Link className="btn btn-ghost btn-sm" to="/account/enquiries">My enquiries</Link>
           <Link className="btn btn-ghost btn-sm" to="/account/saved">Saved items</Link>
           <Link className="btn btn-primary btn-sm" to="/discover">Discover products</Link>

@@ -219,6 +219,7 @@ export default function ProductDetail() {
               <StatusBadge status={product.stock_status} />
               {product.is_sponsored ? <span className="badge badge-amber">Sponsored</span> : null}
               {product.sku ? <span className="badge">SKU {product.sku}</span> : null}
+              {product.trust_id ? <Link className="badge badge-teal" to={`/trust/product/${product.trust_id}`}>Verify product identity</Link> : null}
               <span className="small muted">{product.view_count} views</span>
             </div>
             <p style={{ whiteSpace: 'pre-wrap' }}>{product.description || 'The seller has not added a description yet.'}</p>

@@ -1,6 +1,8 @@
 from sqlalchemy.orm import Session
 
-from app.models import Category
+from app.models import Category, Product
+from app.services.builtin_apps import seed_builtin_apps
+from app.services.trust_engine import ensure_product_identity
 
 REFERENCE_CATEGORIES = [
     ("Clothing & Textiles", "apparel-textiles", "shirt", "Clothing, fabrics, uniforms and textile products"),
@@ -37,4 +39,8 @@ def seed_reference_data(db: Session) -> None:
                 sort_order=index,
             )
         )
+    db.commit()
+    seed_builtin_apps(db)
+    for product in db.query(Product).all():
+        ensure_product_identity(db, product)
     db.commit()

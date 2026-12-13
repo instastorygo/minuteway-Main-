@@ -83,6 +83,11 @@ export default function SiteCheckout() {
   }, [cart.lines, handoffData, website])
 
   const total = lines.reduce((sum, line) => sum + line.unit_price_paise * line.quantity, 0)
+  const checkoutExtensions = (website?.extensions ?? []).filter((item) => item.slot === 'checkout')
+  const codFeeExt = checkoutExtensions.find((item) => item.kind === 'cod_fee')
+  const codFeePaise = form.payment_method === 'cod' ? Number(codFeeExt?.config?.fee_paise || 0) : 0
+  const appFeePaise = codFeePaise
+  const estimatedTotal = total + appFeePaise
   const loading = siteLoading || handoffLoading
   const loadError = siteError || handoffError
 
@@ -177,6 +182,16 @@ export default function SiteCheckout() {
         </div>
       ) : null}
       <ErrorNote message={error} />
+      {checkoutExtensions.length ? (
+        <div className="site-checkout-apps">
+          {checkoutExtensions.map((item) => (
+            <div key={`${item.app_slug}-${item.kind}`}>
+              <strong>{item.title}</strong>
+              <span>{item.body}</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       <form className="split checkout-form" onSubmit={submit}>
         <div className="stack">
@@ -226,7 +241,11 @@ export default function SiteCheckout() {
           <div className="divider" />
           <div className="row-between"><span>Subtotal</span><span>{formatINR(total)}</span></div>
           <div className="row-between"><span>Shipping</span><span>Seller will confirm</span></div>
-          <div className="row-between" style={{ fontSize: '1.1rem', fontWeight: 800 }}><span>Total</span><span>{formatINR(total)}</span></div>
+          {appFeePaise ? (
+            <div className="row-between"><span>{codFeeExt?.config?.label || 'App fee'}</span><span>{formatINR(appFeePaise)}</span></div>
+          ) : null}
+          <div className="row-between" style={{ fontSize: '1.1rem', fontWeight: 800 }}><span>Total</span><span>{formatINR(estimatedTotal)}</span></div>
+          <p className="small muted">Final fees are confirmed by the seller when the order is placed.</p>
           <button className="btn btn-primary mt-2" disabled={busy || !lines.length || !website.website.accept_orders} style={{ width: '100%' }}>
             {busy ? 'Placing order…' : 'Place order'}
           </button>

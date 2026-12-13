@@ -20,6 +20,9 @@ from app.models import (
     SiteVisit,
 )
 from app.schemas.models import OrderOut, PublicOrderOut
+from app.services import apps as app_service
+from app.services import webhooks
+from app.services.trust_engine import ensure_product_identity, record_order_created
 
 
 def order_number() -> str:
@@ -236,6 +239,12 @@ def place_order(db: Session, website: SellerWebsite, payload, user_id: str | Non
     for product_id, quantity in quantities.items():
         subtotal += products[product_id].price_paise * quantity
 
+    checkout_extensions = app_service.website_extensions(db, seller, "checkout")
+    order_extensions = app_service.website_extensions(db, seller, "order")
+    app_fee = app_service.checkout_fee_paise(db, seller, payload.payment_method)
+    needs_verification = any(ext["kind"] == "order_verification" for ext in [*checkout_extensions, *order_extensions])
+    verification_code = f"{secrets.randbelow(900000) + 100000}" if needs_verification else ""
+
     order = Order(
         number=order_number(),
         public_token=secrets.token_urlsafe(24),
@@ -255,7 +264,15 @@ def place_order(db: Session, website: SellerWebsite, payload, user_id: str | Non
         shipping_pincode=payload.shipping_pincode.strip(),
         subtotal_paise=subtotal,
         shipping_paise=0,
-        total_paise=subtotal,
+        app_fee_paise=app_fee,
+        total_paise=subtotal + app_fee,
+        app_extensions={
+            "applied": [{"app": ext["app_slug"], "kind": ext["kind"]} for ext in [*checkout_extensions, *order_extensions]],
+            "cod_fee_paise": app_fee,
+            "customer_input": payload.extension_data or {},
+        },
+        verification_code=verification_code,
+        verification_status="pending" if verification_code else "not_required",
         notes=payload.notes.strip(),
         source="handoff" if handoff else "website",
     )
@@ -276,6 +293,7 @@ def place_order(db: Session, website: SellerWebsite, payload, user_id: str | Non
                 line_total_paise=product.price_paise * quantity,
             )
         )
+        ensure_product_identity(db, product)
         if product.track_inventory:
             product.stock_quantity -= quantity
             if product.stock_quantity <= 0:
@@ -297,9 +315,25 @@ def place_order(db: Session, website: SellerWebsite, payload, user_id: str | Non
             event_type="order.placed",
             actor_role="customer",
             note=f"Order placed on {website.name}",
-            meta={"payment_method": payload.payment_method, "source": order.source},
+            meta={
+                "payment_method": payload.payment_method,
+                "source": order.source,
+                "app_fee_paise": app_fee,
+                "verification_required": bool(verification_code),
+            },
         )
     )
+    record_order_created(db, order, user_id)
+    if verification_code:
+        db.add(
+            OrderEvent(
+                order_id=order.id,
+                event_type="order.verification_requested",
+                actor_role="system",
+                note="An app added a handover verification code to this order.",
+                meta={"verification_status": "pending"},
+            )
+        )
     if payload.visitor_id:
         db.add(
             SiteVisit(
@@ -322,6 +356,19 @@ def place_order(db: Session, website: SellerWebsite, payload, user_id: str | Non
                 meta={"handoff_id": handoff.id, "enquiry_id": handoff.enquiry_id},
             )
         )
+    event_payload = {
+        "order_id": order.id,
+        "number": order.number,
+        "public_token": order.public_token,
+        "status": order.status,
+        "payment_status": order.payment_status,
+        "total_paise": order.total_paise,
+        "app_fee_paise": order.app_fee_paise,
+        "website_id": website.id,
+        "customer_email": order.customer_email,
+    }
+    webhooks.dispatch_event(db, seller.id, "order.created", event_payload)
+    app_service.dispatch_app_event(db, seller.id, "order.created", event_payload)
     db.commit()
     db.refresh(order)
     return order

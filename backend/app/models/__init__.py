@@ -1,6 +1,7 @@
 from app.models.entities import (
     ApiKey,
     App,
+    AppEvent,
     AppInstallation,
     AuditLog,
     Catalogue,
@@ -33,11 +34,14 @@ from app.models.entities import (
     SavedProduct,
     SavedSeller,
     Seller,
+    SellerAppProfile,
     SellerWebsite,
     SiteReview,
     SiteVisit,
+    TrustRecord,
     User,
     VerificationRequest,
+    WarrantyRegistration,
     WebhookDelivery,
     WebhookEndpoint,
     WhatsAppConnection,
@@ -45,10 +49,11 @@ from app.models.entities import (
 )
 
 __all__ = [
-    "ApiKey", "App", "AppInstallation", "AuditLog", "Catalogue", "CatalogueItem",
+    "ApiKey", "App", "AppEvent", "AppInstallation", "AuditLog", "Catalogue", "CatalogueItem",
     "Category", "Enquiry", "EnquiryEvent", "EnquiryHandoff", "EnquiryItem", "EnquiryMessage", "ExternalCheckoutReferral", "ExternalOrderEvent", "IntegrationConnection",
     "IntegrationLead", "IntegrationProductMap", "InventoryMovement",
     "Notification", "OAuthClient", "Order", "OrderEvent", "OrderItem", "Product", "ProductImage", "ProductVariant",
     "Quotation", "QuotationItem", "Report", "Requirement", "RequirementQuote", "SavedProduct", "SavedSeller", "Seller",
-    "SellerWebsite", "SiteReview", "SiteVisit", "User", "VerificationRequest", "WebhookDelivery", "WebhookEndpoint", "WhatsAppConnection", "WhatsAppHandoff",
+    "SellerAppProfile", "SellerWebsite", "SiteReview", "SiteVisit", "TrustRecord", "User", "VerificationRequest",
+    "WarrantyRegistration", "WebhookDelivery", "WebhookEndpoint", "WhatsAppConnection", "WhatsAppHandoff",
 ]

@@ -19,11 +19,14 @@ from app.schemas.models import (
     InventoryUpdateIn,
     OrderOut,
     OrderUpdateIn,
+    OrderVerifyIn,
     Page,
 )
-from app.services import audit
+from app.services import apps as app_service
+from app.services import audit, webhooks
 from app.services.commerce import invoice_html, order_out
 from app.services.storage import save_image
+from app.services.trust_engine import record_order_status
 
 router = APIRouter(prefix="/seller", tags=["seller commerce"])
 
@@ -252,7 +255,79 @@ def update_order(
             )
         )
 
+    if new_status and new_status != previous_status:
+        trust_events = {
+            "confirmed": ("fulfilment.confirmed", "verified", "Seller confirmed the order."),
+            "packed": ("fulfilment.packed", "verified", "Order packed and ready for handover."),
+            "shipped": ("shipment.dispatched", "verified", "Order handed to the courier."),
+            "delivered": ("shipment.delivered", "verified", "Order delivered to the buyer."),
+            "cancelled": ("fulfilment.cancelled", "failed", "Order cancelled by the seller."),
+            "returned": ("fulfilment.returned", "verified", "Order returned and processed."),
+        }
+        event = trust_events.get(new_status)
+        if event:
+            record_order_status(
+                db, order, event[0], event[1], event[2],
+                {"courier": order.courier, "tracking_number": order.tracking_number},
+                user.id,
+            )
+    if data.get("payment_status") in ("paid", "refunded"):
+        record_order_status(
+            db, order,
+            "payment.captured" if data["payment_status"] == "paid" else "payment.refunded",
+            "verified",
+            f"Payment marked {data['payment_status']} by the seller.",
+            {"payment_status": data["payment_status"]},
+            user.id,
+        )
+
     audit.record(db, user, "order.updated", "order", order.id, {"fields": sorted(data)})
+    event_payload = {
+        "order_id": order.id,
+        "number": order.number,
+        "status": order.status,
+        "payment_status": order.payment_status,
+        "courier": order.courier,
+        "tracking_number": order.tracking_number,
+        "tracking_url": order.tracking_url,
+    }
+    webhooks.dispatch_event(db, seller.id, "order.status_changed", event_payload)
+    app_service.dispatch_app_event(db, seller.id, "order.status_changed", event_payload)
+    db.commit()
+    db.refresh(order)
+    return order_out(db, order)
+
+
+@router.post("/orders/{order_id}/verify", response_model=OrderOut)
+def verify_order(
+    order_id: str,
+    payload: OrderVerifyIn,
+    seller: CurrentSeller,
+    user: CurrentUser,
+    db: Session = Depends(get_db),
+):
+    order = _owned_order(db, seller.id, order_id)
+    if not order.verification_code:
+        raise ValidationError("This order does not need verification")
+    if order.verification_status == "verified":
+        raise ValidationError("This order is already verified")
+    if payload.code.strip() != order.verification_code:
+        raise ValidationError("Verification code does not match")
+    order.verification_status = "verified"
+    db.add(
+        OrderEvent(
+            order_id=order.id,
+            event_type="order.verified",
+            actor_role="seller",
+            note="Seller verified the handover code.",
+            meta={"verification_status": "verified"},
+        )
+    )
+    record_order_status(
+        db, order, "order.verified", "verified", "Buyer handover code verified.",
+        {"verification_status": "verified"}, user.id,
+    )
+    audit.record(db, user, "order.verified", "order", order.id)
     db.commit()
     db.refresh(order)
     return order_out(db, order)

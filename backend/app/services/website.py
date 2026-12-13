@@ -22,7 +22,10 @@ from app.schemas.models import (
     SiteReviewSummary,
     SiteSafetyCheck,
     SiteSafetyOut,
+    WebsiteExtensionOut,
 )
+from app.services.apps import website_extensions
+from app.services.trust_engine import product_trust_id, seller_trust_summary
 
 
 def whatsapp_url_for(seller: Seller, website: SellerWebsite) -> str:
@@ -56,7 +59,11 @@ def installed_app_names(db: Session, seller: Seller) -> list[str]:
     rows = (
         db.query(App.name)
         .join(AppInstallation, AppInstallation.app_id == App.id)
-        .filter(AppInstallation.seller_id == seller.id, AppInstallation.status == "active")
+        .filter(
+            AppInstallation.seller_id == seller.id,
+            AppInstallation.status == "active",
+            AppInstallation.enabled.is_(True),
+        )
         .order_by(App.name)
         .all()
     )
@@ -212,10 +219,13 @@ def public_website_payload(db: Session, website: SellerWebsite) -> PublicWebsite
                 stock_quantity=product.stock_quantity,
                 image_path=image.path if image else "",
                 category_name=category.name if category else "",
+                trust_id=product_trust_id(db, product),
+                warranty_policy=product.warranty_policy,
             )
         )
     reviews = published_reviews(db, website)
     apps = installed_app_names(db, seller)
+    extensions = [WebsiteExtensionOut(**row) for row in website_extensions(db, seller)]
     return PublicWebsiteOut(
         website=SellerWebsiteOut.model_validate(website),
         seller=SellerOut.model_validate(seller),
@@ -225,4 +235,6 @@ def public_website_payload(db: Session, website: SellerWebsite) -> PublicWebsite
         review_summary=review_summary(reviews),
         safety=site_safety(db, website, seller, products, reviews, apps),
         installed_apps=apps,
+        extensions=extensions,
+        trust_badge=seller_trust_summary(db, seller),
     )

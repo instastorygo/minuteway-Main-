@@ -115,6 +115,7 @@ export interface Product {
   created_at: string
   website_slug: string
   website_name: string
+  trust_id?: string
   seller_whatsapp: string
   checkout_mode: 'external' | 'minuteway' | 'enquiry'
   checkout_label: string
@@ -310,6 +311,129 @@ export interface AppListing {
   status: string
   scopes: string[]
   install_count: number
+  app_type: string
+  pricing_model: 'free' | 'one_time' | 'monthly' | 'usage' | 'commission'
+  price_paise: number
+  currency: string
+  trial_days: number
+  version: string
+  config_schema: { fields?: AppConfigField[] }
+  default_config: Record<string, string>
+  extension_slots: string[]
+  compatibility: AppCompatibilitySpec
+  benefits: string[]
+  permissions_explained: Record<string, string>
+  docs_url: string
+  support_email: string
+  is_builtin: boolean
+  created_at: string
+}
+
+export interface AppConfigField {
+  key: string
+  label: string
+  type: 'text' | 'number' | 'boolean' | 'select' | 'password' | string
+  default: string
+  help?: string
+}
+
+export interface AppCompatibilitySpec {
+  seller_types?: string[]
+  sales_modes?: string[]
+  product_categories?: string[]
+  sales_channels?: string[]
+  min_products?: number
+  requires_website?: boolean
+  requires_orders?: boolean
+  priority_categories?: string[]
+}
+
+export interface AppInstallation {
+  id: string
+  app_id: string
+  status: string
+  enabled: boolean
+  scopes: string[]
+  config: Record<string, string>
+  installed_version: string
+  subscription_status: string
+  trial_ends_at: string | null
+  last_error: string
+  last_error_at: string | null
+  installed_at: string
+  updated_at: string
+}
+
+export interface AppCompatibility {
+  compatible: boolean
+  reasons: string[]
+  warnings: string[]
+  score: number
+}
+
+export interface AppCatalogItem {
+  app: AppListing
+  installation: AppInstallation | null
+  compatibility: AppCompatibility
+  recommended: boolean
+  recommendation_reasons: string[]
+}
+
+export interface AppRecommendation {
+  app: AppListing
+  score: number
+  reasons: string[]
+  benefit: string
+  suggested_config: Record<string, string>
+  compatibility: AppCompatibility
+}
+
+export interface AppAdvisorProfile {
+  seller_type: string
+  business_category: string
+  target_segments: string[]
+  sales_channels: string[]
+  goals: string[]
+  product_count: number
+  order_count: number
+  enquiry_count: number
+  top_categories: string[]
+  sales_modes: string[]
+  website_status: string
+  notes: string[]
+}
+
+export interface AppCategory {
+  slug: string
+  label: string
+  description: string
+  app_count: number
+}
+
+export interface AppCatalog {
+  categories: AppCategory[]
+  apps: AppCatalogItem[]
+  installations: AppInstallation[]
+  profile: AppAdvisorProfile
+  recommendations: AppRecommendation[]
+}
+
+export interface AppAdvisorResult {
+  profile: AppAdvisorProfile
+  recommendations: AppRecommendation[]
+  installed_count: number
+  summary: string
+}
+
+export interface AppEvent {
+  id: string
+  app_id: string
+  seller_id: string
+  installation_id: string | null
+  event_type: string
+  status: string
+  message: string
+  payload: Record<string, unknown>
   created_at: string
 }
 
@@ -451,6 +575,45 @@ export interface PublicWebsiteProduct {
   stock_quantity: number
   image_path: string
   category_name: string
+  trust_id: string
+  warranty_policy: string
+}
+
+export interface WebsiteExtension {
+  app_slug: string
+  app_name: string
+  category: string
+  slot: 'storefront_header' | 'product_page' | 'checkout' | 'account' | 'order' | 'admin' | string
+  kind: string
+  title: string
+  body: string
+  config: Record<string, string>
+}
+
+export interface SellerTrustBadge {
+  status: string
+  verified: boolean
+  records: number
+  verified_records: number
+  pending_records: number
+  failed_records: number
+  product_identities: number
+  verified_orders: number
+  label: string
+}
+
+export interface SellerTrust {
+  seller_id: string
+  verification_status: string
+  status: string
+  member_since: string
+  response_rate: number
+  avg_response_minutes: number
+  total_enquiries: number
+  open_reports: number
+  resolved_reports: number
+  signals: string[]
+  trust_ledger: SellerTrustBadge
 }
 
 export interface SiteReview {
@@ -493,6 +656,8 @@ export interface PublicWebsite {
   review_summary: SiteReviewSummary
   safety: SiteSafety
   installed_apps: string[]
+  extensions: WebsiteExtension[]
+  trust_badge: SellerTrustBadge
 }
 
 export interface SellerSiteSafety {
@@ -542,7 +707,11 @@ export interface Order {
   shipping_pincode: string
   subtotal_paise: number
   shipping_paise: number
+  app_fee_paise: number
   total_paise: number
+  app_extensions: Record<string, unknown>
+  verification_code: string
+  verification_status: string
   courier: string
   tracking_number: string
   tracking_url: string
@@ -701,4 +870,92 @@ export interface HandoffLink {
   token: string
   url: string
   expires_at: string
+}
+
+export interface TrustRecord {
+  id: string
+  public_id: string
+  seller_id: string
+  subject_type: string
+  subject_id: string
+  event_type: string
+  status: 'pending' | 'verified' | 'failed' | 'revoked' | string
+  title: string
+  summary: string
+  evidence: Record<string, unknown>
+  payload_hash: string
+  verified_at: string | null
+  created_at: string
+}
+
+export interface PublicTrustRecord {
+  id: string
+  public_id: string
+  subject_type: string
+  subject_id: string
+  event_type: string
+  status: 'pending' | 'verified' | 'failed' | 'revoked' | string
+  title: string
+  summary: string
+  verified_at: string | null
+  created_at: string
+}
+
+export interface TrustSubject {
+  subject_type: string
+  subject_id: string
+  public_id: string
+  status: string
+  title: string
+  summary: string
+  seller: Record<string, string>
+  records: PublicTrustRecord[]
+  qr_url: string
+  verification_url: string
+}
+
+export interface ProductTrust {
+  public_id: string
+  status: string
+  product: {
+    id: string
+    name: string
+    sku: string
+    description: string
+    price_paise: number
+    warranty_policy: string
+    return_policy: string
+    image_path: string
+  }
+  seller: Record<string, string>
+  records: PublicTrustRecord[]
+  verification_url: string
+  qr_url: string
+}
+
+export interface Warranty {
+  id: string
+  public_id: string
+  seller_id: string
+  order_id: string
+  order_item_id: string | null
+  product_id: string | null
+  customer_user_id: string | null
+  serial_number: string
+  status: string
+  purchased_at: string
+  expires_at: string | null
+  notes: string
+  created_at: string
+}
+
+export interface OrderTrust {
+  order_id: string
+  number: string
+  status: string
+  verification_code: string
+  verification_status: string
+  warranty_enabled: boolean
+  records: TrustRecord[]
+  warranties: Warranty[]
 }

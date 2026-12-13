@@ -52,13 +52,19 @@ app.add_exception_handler(AppError, app_error_handler)
 
 @app.exception_handler(RequestValidationError)
 async def validation_handler(_request: Request, exc: RequestValidationError):
+    details = []
+    for error in exc.errors():
+        item = dict(error)
+        if item.get("ctx"):
+            item["ctx"] = {key: str(value) for key, value in item["ctx"].items()}
+        details.append(item)
     return JSONResponse(
         status_code=422,
         content={
             "error": {
                 "code": "validation_error",
                 "message": "Request validation failed",
-                "details": exc.errors(),
+                "details": details,
             }
         },
     )

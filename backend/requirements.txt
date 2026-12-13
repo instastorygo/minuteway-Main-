@@ -13,3 +13,5 @@ python-multipart>=0.0.9
 email-validator>=2.2
 
 pytest>=8.0
+
+segno>=1.6

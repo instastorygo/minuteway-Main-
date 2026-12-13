@@ -5,7 +5,11 @@ from typing import Generic, Literal, TypeVar
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.core.constants import (
+    APP_CATEGORIES,
+    APP_CATEGORY_ALIASES,
+    APP_PRICING_MODELS,
     APP_SCOPES,
+    APP_SLOTS,
     ENQUIRY_TYPES,
     INTEGRATION_LEAD_STATUSES,
     INVENTORY_REASONS,
@@ -38,6 +42,11 @@ class Page(BaseModel, Generic[T]):
 
 class MessageOut(BaseModel):
     message: str
+
+
+def _normalize_app_category(value: str) -> str:
+    key = value.strip().lower().replace(" ", "-").replace("_", "-")
+    return APP_CATEGORY_ALIASES.get(key, key)
 
 
 def _http_url(value: str) -> str:
@@ -364,6 +373,8 @@ class PublicWebsiteProduct(BaseModel):
     stock_quantity: int = 0
     image_path: str = ""
     category_name: str = ""
+    trust_id: str = ""
+    warranty_policy: str = ""
 
 
 class SiteReviewOut(ORMModel):
@@ -405,6 +416,17 @@ class SiteSafetyOut(BaseModel):
     checks: list[SiteSafetyCheck] = Field(default_factory=list)
 
 
+class WebsiteExtensionOut(BaseModel):
+    app_slug: str
+    app_name: str
+    category: str
+    slot: str
+    kind: str
+    title: str = ""
+    body: str = ""
+    config: dict = Field(default_factory=dict)
+
+
 class PublicWebsiteOut(BaseModel):
     website: SellerWebsiteOut
     seller: SellerOut
@@ -414,6 +436,8 @@ class PublicWebsiteOut(BaseModel):
     review_summary: SiteReviewSummary = Field(default_factory=SiteReviewSummary)
     safety: SiteSafetyOut = Field(default_factory=lambda: SiteSafetyOut(score=0, level="basic"))
     installed_apps: list[str] = Field(default_factory=list)
+    extensions: list[WebsiteExtensionOut] = Field(default_factory=list)
+    trust_badge: dict = Field(default_factory=dict)
 
 
 class SellerSiteSafetyOut(BaseModel):
@@ -670,6 +694,7 @@ class ProductOut(ORMModel):
     created_at: datetime
     website_slug: str = ""
     website_name: str = ""
+    trust_id: str = ""
     seller_whatsapp: str = ""
     checkout_mode: str = "enquiry"
     checkout_label: str = "Send enquiry"
@@ -1186,6 +1211,19 @@ class AppCreateIn(BaseModel):
     category: str = Field(default="", max_length=60)
     website_url: str = Field(default="", max_length=300)
     scopes: list[str] = Field(default_factory=list)
+    app_type: str = Field(default="integration", max_length=30)
+    pricing_model: Literal["free", "one_time", "monthly", "usage", "commission"] = "free"
+    price_paise: int = Field(default=0, ge=0)
+    trial_days: int = Field(default=0, ge=0, le=365)
+    version: str = Field(default="1.0.0", max_length=20)
+    config_schema: dict = Field(default_factory=dict)
+    default_config: dict = Field(default_factory=dict)
+    extension_slots: list[str] = Field(default_factory=list)
+    compatibility: dict = Field(default_factory=dict)
+    benefits: list[str] = Field(default_factory=list)
+    permissions_explained: dict = Field(default_factory=dict)
+    docs_url: str = Field(default="", max_length=300)
+    support_email: str = Field(default="", max_length=255)
 
     @field_validator("scopes")
     @classmethod
@@ -1195,7 +1233,23 @@ class AppCreateIn(BaseModel):
             raise ValueError(f"Unknown scopes: {bad}")
         return sorted(set(value))
 
-    @field_validator("website_url")
+    @field_validator("category")
+    @classmethod
+    def valid_category(cls, value: str) -> str:
+        value = _normalize_app_category(value) if value else value
+        if value and value not in APP_CATEGORIES:
+            raise ValueError(f"category must be one of {APP_CATEGORIES}")
+        return value
+
+    @field_validator("extension_slots")
+    @classmethod
+    def valid_slots(cls, value: list[str]) -> list[str]:
+        bad = [s for s in value if s not in APP_SLOTS]
+        if bad:
+            raise ValueError(f"Unknown extension slots: {bad}")
+        return sorted(set(value))
+
+    @field_validator("website_url", "docs_url")
     @classmethod
     def valid_website(cls, value: str) -> str:
         return _http_url(value)
@@ -1208,6 +1262,19 @@ class AppUpdateIn(BaseModel):
     category: str | None = Field(default=None, max_length=60)
     website_url: str | None = Field(default=None, max_length=300)
     scopes: list[str] | None = None
+    app_type: str | None = Field(default=None, max_length=30)
+    pricing_model: Literal["free", "one_time", "monthly", "usage", "commission"] | None = None
+    price_paise: int | None = Field(default=None, ge=0)
+    trial_days: int | None = Field(default=None, ge=0, le=365)
+    version: str | None = Field(default=None, max_length=20)
+    config_schema: dict | None = None
+    default_config: dict | None = None
+    extension_slots: list[str] | None = None
+    compatibility: dict | None = None
+    benefits: list[str] | None = None
+    permissions_explained: dict | None = None
+    docs_url: str | None = Field(default=None, max_length=300)
+    support_email: str | None = Field(default=None, max_length=255)
 
     @field_validator("scopes")
     @classmethod
@@ -1218,6 +1285,29 @@ class AppUpdateIn(BaseModel):
         if bad:
             raise ValueError(f"Unknown scopes: {bad}")
         return sorted(set(value))
+
+    @field_validator("category")
+    @classmethod
+    def valid_category(cls, value: str | None) -> str | None:
+        value = _normalize_app_category(value) if value else value
+        if value and value not in APP_CATEGORIES:
+            raise ValueError(f"category must be one of {APP_CATEGORIES}")
+        return value
+
+    @field_validator("extension_slots")
+    @classmethod
+    def valid_slots(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        bad = [s for s in value if s not in APP_SLOTS]
+        if bad:
+            raise ValueError(f"Unknown extension slots: {bad}")
+        return sorted(set(value))
+
+    @field_validator("website_url", "docs_url")
+    @classmethod
+    def valid_website(cls, value: str | None) -> str | None:
+        return _http_url(value) if value else value
 
 
 class AppOut(ORMModel):
@@ -1233,6 +1323,21 @@ class AppOut(ORMModel):
     status: str
     scopes: list[str]
     install_count: int
+    app_type: str = "integration"
+    pricing_model: str = "free"
+    price_paise: int = 0
+    currency: str = "INR"
+    trial_days: int = 0
+    version: str = "1.0.0"
+    config_schema: dict = Field(default_factory=dict)
+    default_config: dict = Field(default_factory=dict)
+    extension_slots: list[str] = Field(default_factory=list)
+    compatibility: dict = Field(default_factory=dict)
+    benefits: list[str] = Field(default_factory=list)
+    permissions_explained: dict = Field(default_factory=dict)
+    docs_url: str = ""
+    support_email: str = ""
+    is_builtin: bool = False
     created_at: datetime
 
 
@@ -1243,6 +1348,186 @@ class AppReviewIn(BaseModel):
 
 class AppInstallIn(BaseModel):
     scopes: list[str] = Field(default_factory=list)
+    config: dict = Field(default_factory=dict)
+
+
+class AppInstallationUpdateIn(BaseModel):
+    enabled: bool | None = None
+    config: dict | None = None
+    scopes: list[str] | None = None
+    installed_version: str | None = Field(default=None, max_length=20)
+
+    @field_validator("scopes")
+    @classmethod
+    def valid_scopes(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        bad = [s for s in value if s not in APP_SCOPES]
+        if bad:
+            raise ValueError(f"Unknown scopes: {bad}")
+        return sorted(set(value))
+
+
+class AppInstallationOut(BaseModel):
+    id: str
+    app_id: str
+    status: str
+    enabled: bool
+    scopes: list[str]
+    config: dict
+    installed_version: str
+    subscription_status: str
+    trial_ends_at: datetime | None = None
+    last_error: str = ""
+    last_error_at: datetime | None = None
+    installed_at: datetime
+    updated_at: datetime
+
+
+class AppEventOut(ORMModel):
+    id: str
+    app_id: str
+    seller_id: str
+    installation_id: str | None = None
+    event_type: str
+    status: str
+    message: str
+    payload: dict
+    created_at: datetime
+
+
+class AppCompatibilityOut(BaseModel):
+    compatible: bool
+    reasons: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    score: int = 0
+
+
+class AppCatalogItemOut(BaseModel):
+    app: AppOut
+    installation: AppInstallationOut | None = None
+    compatibility: AppCompatibilityOut
+    recommended: bool = False
+    recommendation_reasons: list[str] = Field(default_factory=list)
+
+
+class AppRecommendationOut(BaseModel):
+    app: AppOut
+    score: int
+    reasons: list[str] = Field(default_factory=list)
+    benefit: str = ""
+    suggested_config: dict = Field(default_factory=dict)
+    compatibility: AppCompatibilityOut
+
+
+class AppAdvisorProfileOut(BaseModel):
+    seller_type: str
+    business_category: str
+    target_segments: list[str] = Field(default_factory=list)
+    sales_channels: list[str] = Field(default_factory=list)
+    goals: list[str] = Field(default_factory=list)
+    product_count: int = 0
+    order_count: int = 0
+    enquiry_count: int = 0
+    top_categories: list[str] = Field(default_factory=list)
+    sales_modes: list[str] = Field(default_factory=list)
+    website_status: str = ""
+    notes: list[str] = Field(default_factory=list)
+
+
+class AppAdvisorIn(BaseModel):
+    business_category: str = Field(default="", max_length=120)
+    target_segments: list[str] = Field(default_factory=list)
+    sales_channels: list[str] = Field(default_factory=list)
+    goals: list[str] = Field(default_factory=list)
+    notes: str = Field(default="", max_length=2000)
+
+
+class AppAdvisorOut(BaseModel):
+    profile: AppAdvisorProfileOut
+    recommendations: list[AppRecommendationOut] = Field(default_factory=list)
+    installed_count: int = 0
+    summary: str = ""
+
+
+class AppCategoryOut(BaseModel):
+    slug: str
+    label: str
+    description: str
+    app_count: int = 0
+
+
+class AppCatalogOut(BaseModel):
+    categories: list[AppCategoryOut] = Field(default_factory=list)
+    apps: list[AppCatalogItemOut] = Field(default_factory=list)
+    installations: list[AppInstallationOut] = Field(default_factory=list)
+    profile: AppAdvisorProfileOut
+    recommendations: list[AppRecommendationOut] = Field(default_factory=list)
+
+
+class TrustRecordOut(ORMModel):
+    id: str
+    public_id: str
+    seller_id: str
+    subject_type: str
+    subject_id: str
+    event_type: str
+    status: str
+    title: str
+    summary: str
+    evidence: dict
+    payload_hash: str
+    verified_at: datetime | None = None
+    created_at: datetime
+
+
+class PublicTrustRecordOut(ORMModel):
+    id: str
+    public_id: str
+    subject_type: str
+    subject_id: str
+    event_type: str
+    status: str
+    title: str
+    summary: str
+    verified_at: datetime | None = None
+    created_at: datetime
+
+
+class TrustSubjectOut(BaseModel):
+    subject_type: str
+    subject_id: str
+    public_id: str
+    status: str
+    title: str
+    summary: str
+    seller: dict = Field(default_factory=dict)
+    records: list[PublicTrustRecordOut] = Field(default_factory=list)
+    qr_url: str = ""
+    verification_url: str = ""
+
+
+class WarrantyRegisterIn(BaseModel):
+    order_item_id: str = Field(default="", max_length=36)
+    product_id: str = Field(default="", max_length=36)
+    serial_number: str = Field(default="", max_length=120)
+    notes: str = Field(default="", max_length=1000)
+
+
+class WarrantyOut(ORMModel):
+    id: str
+    public_id: str
+    seller_id: str
+    order_id: str
+    order_item_id: str | None = None
+    product_id: str | None = None
+    customer_user_id: str | None = None
+    serial_number: str
+    status: str
+    purchased_at: datetime
+    expires_at: datetime | None = None
+    notes: str
+    created_at: datetime
 
 
 class OAuthClientCreateIn(BaseModel):
@@ -1372,7 +1657,11 @@ class OrderOut(ORMModel):
     shipping_pincode: str
     subtotal_paise: int
     shipping_paise: int
+    app_fee_paise: int = 0
     total_paise: int
+    app_extensions: dict = Field(default_factory=dict)
+    verification_code: str = ""
+    verification_status: str = "not_required"
     courier: str
     tracking_number: str
     tracking_url: str
@@ -1409,6 +1698,10 @@ class OrderUpdateIn(BaseModel):
         if value and not re.match(r"^https?://", value.strip(), re.IGNORECASE):
             raise ValueError("Tracking URL must start with http:// or https://")
         return value.strip() if value else value
+
+
+class OrderVerifyIn(BaseModel):
+    code: str = Field(min_length=4, max_length=12)
 
 
 class InventoryRowOut(BaseModel):
@@ -1478,6 +1771,7 @@ class PublicOrderCreateIn(BaseModel):
     notes: str = Field(default="", max_length=2000)
     handoff_token: str | None = Field(default=None, max_length=48)
     visitor_id: str = Field(default="", max_length=48)
+    extension_data: dict = Field(default_factory=dict)
 
     @field_validator("customer_email")
     @classmethod

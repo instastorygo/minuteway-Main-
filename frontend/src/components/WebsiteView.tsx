@@ -24,12 +24,16 @@ function ProductTile({
   onOpen,
   onAdd,
   onBuy,
+  verifyLabel,
+  onVerify,
 }: {
   product: PublicWebsiteProduct
   primary: string
   onOpen: (product: PublicWebsiteProduct) => void
   onAdd?: (product: PublicWebsiteProduct) => void
   onBuy?: (product: PublicWebsiteProduct) => void
+  verifyLabel?: string
+  onVerify?: (product: PublicWebsiteProduct) => void
 }) {
   return (
     <div className="site-product">
@@ -52,8 +56,14 @@ function ProductTile({
             <strong>{formatINR(product.price_paise)}</strong>
             <span className="small muted">MOQ {product.moq} {product.unit}</span>
           </div>
+          {product.trust_id ? <span className="site-trust-line">✓ Trust identity issued</span> : null}
         </div>
       </button>
+      {verifyLabel && product.trust_id && onVerify ? (
+        <button type="button" className="site-verify-link" onClick={() => onVerify(product)}>
+          {verifyLabel}
+        </button>
+      ) : null}
       {onAdd || onBuy ? (
         <div className="site-product-actions">
           {onBuy ? (
@@ -171,7 +181,14 @@ function SiteChat({
 }
 
 export function WebsiteView({ data, preview = false }: { data: PublicWebsite; preview?: boolean }) {
-  const { website, seller, products, whatsapp_url, installed_apps } = data
+  const { website, seller, products, whatsapp_url, installed_apps, extensions = [], trust_badge } = data
+  const headerTrust = extensions.find((item) => item.slot === 'storefront_header' && item.kind === 'trust_badge')
+  const productTrust = extensions.find((item) => item.slot === 'product_page' && item.kind === 'product_trust')
+  const warrantyExt = extensions.find((item) => item.kind === 'warranty')
+  const loyaltyExt = extensions.find((item) => item.kind === 'loyalty')
+  const whatsappExt = extensions.find((item) => item.kind === 'whatsapp')
+  const verifyLabel = productTrust?.config?.button_label || 'Verify authenticity'
+  const trustLabel = headerTrust?.title || trust_badge?.label || 'Trust identity verified'
   const theme = website.theme || { primary_color: '#143c6b', accent_color: '#f26522', background_color: '#f4f4f4' }
   const primary = theme.primary_color || '#143c6b'
   const accent = theme.accent_color || '#f26522'
@@ -311,9 +328,9 @@ export function WebsiteView({ data, preview = false }: { data: PublicWebsite; pr
             <a href="#contact">Contact</a>
             {user?.role === 'seller' ? (
               <a href={`/site/${website.slug}/admin`} className="site-nav-cart">Seller admin</a>
-            ) : user ? (
-              <a href="/account/orders" className="site-nav-cart">My orders</a>
-            ) : (
+            ) : user?.role === 'customer' ? (
+              <a href={`/site/${website.slug}/account`} className="site-nav-cart">My account</a>
+            ) : user ? null : (
               <a href={`/site/${website.slug}/login?next=${encodeURIComponent(`/site/${website.slug}/checkout`)}`} className="site-nav-cart">Sign in</a>
             )}
             {canOrder ? (
@@ -335,7 +352,7 @@ export function WebsiteView({ data, preview = false }: { data: PublicWebsite; pr
         <div className="site-container site-hero-inner">
           <div className="site-hero-copy">
             <span className="site-badge">
-              {seller.verification_status === 'verified' ? '✓ Verified seller website' : 'Independent seller website'}
+              {trust_badge?.verified ? `✓ ${trustLabel}` : seller.verification_status === 'verified' ? '✓ Verified seller website' : 'Independent seller website'}
             </span>
             <h1>{headline}</h1>
             <p>{subheadline || `Shop directly with ${website.name}.`}</p>
@@ -361,6 +378,9 @@ export function WebsiteView({ data, preview = false }: { data: PublicWebsite; pr
               <span>✓ Buy directly from the seller</span>
               <span>✓ Checkout stays on this website</span>
               <span>✓ Reviews from real buyers</span>
+              {trust_badge?.verified ? <span>✓ {trust_badge.verified_orders} verified order{trust_badge.verified_orders === 1 ? '' : 's'}</span> : null}
+              {warrantyExt ? <span>✓ Warranty registration</span> : null}
+              {loyaltyExt ? <span>★ {loyaltyExt.title}</span> : null}
             </div>
           </div>
           <div className="site-hero-card">
@@ -380,6 +400,29 @@ export function WebsiteView({ data, preview = false }: { data: PublicWebsite; pr
           </div>
         </div>
       </section>
+
+      {headerTrust || loyaltyExt || whatsappExt ? (
+        <section className="site-container site-app-strip">
+          {headerTrust ? (
+            <div>
+              <strong>{headerTrust.title}</strong>
+              <span>{headerTrust.body}</span>
+            </div>
+          ) : null}
+          {loyaltyExt ? (
+            <div>
+              <strong>{loyaltyExt.title}</strong>
+              <span>{loyaltyExt.body}</span>
+            </div>
+          ) : null}
+          {whatsappExt ? (
+            <div>
+              <strong>{whatsappExt.title}</strong>
+              <span>{whatsappExt.body}</span>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       {isExternal ? (
         <section className="site-section site-container">
@@ -417,6 +460,8 @@ export function WebsiteView({ data, preview = false }: { data: PublicWebsite; pr
                   }}
                   onAdd={canOrder ? (item) => cart.add(item.id) : undefined}
                   onBuy={canOrder ? (item) => { cart.add(item.id); navigate(`/site/${website.slug}/checkout`) } : undefined}
+                  verifyLabel={productTrust ? verifyLabel : undefined}
+                  onVerify={(item) => navigate(`/trust/product/${item.trust_id}`)}
                 />
               ))}
             </div>
@@ -529,11 +574,22 @@ export function WebsiteView({ data, preview = false }: { data: PublicWebsite; pr
             {seller.verification_status === 'verified' ? (
               <div className="site-trust">✓ Verified business on MinuteWay</div>
             ) : null}
+            {trust_badge && trust_badge.records > 0 ? (
+              <div className="site-trust-ledger">
+                <div><strong>{trust_badge.verified_orders}</strong><span>verified orders</span></div>
+                <div><strong>{trust_badge.product_identities}</strong><span>product identities</span></div>
+                <div><strong>{trust_badge.verified_records}</strong><span>trust records</span></div>
+              </div>
+            ) : null}
+            <button type="button" className="site-button site-button-outline-dark mt-2" onClick={() => navigate(`/trust/seller/${seller.slug}`)}>
+              View the trust ledger
+            </button>
             {installed_apps.length ? (
               <div className="site-apps">
                 <span className="site-eyebrow">Connected apps</span>
                 <div className="row" style={{ gap: '0.4rem', flexWrap: 'wrap' }}>
-                  {installed_apps.map((app) => <span className="site-pill" key={app}>{app}</span>)}
+                  {Array.from(new Set(extensions.map((item) => item.app_name))).map((app) => <span className="site-pill" key={app}>{app}</span>)}
+                  {!extensions.length ? installed_apps.map((app) => <span className="site-pill" key={app}>{app}</span>) : null}
                 </div>
               </div>
             ) : null}
@@ -592,7 +648,19 @@ export function WebsiteView({ data, preview = false }: { data: PublicWebsite; pr
                 <span>MOQ {activeProduct.moq} {activeProduct.unit}</span>
                 <span>{titleCase(activeProduct.stock_status)}</span>
                 {activeProduct.sku ? <span>SKU {activeProduct.sku}</span> : null}
+                {activeProduct.warranty_policy ? <span>{activeProduct.warranty_policy}</span> : null}
               </div>
+              {activeProduct.trust_id ? (
+                <div className="site-trust-panel">
+                  <div>
+                    <strong>Verifiable product identity</strong>
+                    <span className="small muted">ID {activeProduct.trust_id}</span>
+                  </div>
+                  <button type="button" className="site-button site-button-outline-dark" onClick={() => navigate(`/trust/product/${activeProduct.trust_id}`)}>
+                    {productTrust ? verifyLabel : 'View trust record'}
+                  </button>
+                </div>
+              ) : null}
               <div className="row mt-2">
                 <button
                   type="button"

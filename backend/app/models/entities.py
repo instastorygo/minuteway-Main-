@@ -549,7 +549,11 @@ class Order(Base, TimestampMixin):
     shipping_pincode: Mapped[str] = mapped_column(String(10), nullable=False, default="")
     subtotal_paise: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     shipping_paise: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    app_fee_paise: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     total_paise: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    app_extensions: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    verification_code: Mapped[str] = mapped_column(String(12), nullable=False, default="")
+    verification_status: Mapped[str] = mapped_column(String(20), nullable=False, default="not_required")
     courier: Mapped[str] = mapped_column(String(80), nullable=False, default="")
     tracking_number: Mapped[str] = mapped_column(String(80), nullable=False, default="")
     tracking_url: Mapped[str] = mapped_column(String(400), nullable=False, default="")
@@ -697,6 +701,21 @@ class App(Base, TimestampMixin):
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft")
     scopes: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     install_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    app_type: Mapped[str] = mapped_column(String(30), nullable=False, default="integration")
+    pricing_model: Mapped[str] = mapped_column(String(20), nullable=False, default="free")
+    price_paise: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR")
+    trial_days: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    version: Mapped[str] = mapped_column(String(20), nullable=False, default="1.0.0")
+    config_schema: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    default_config: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    extension_slots: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    compatibility: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    benefits: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    permissions_explained: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    docs_url: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    support_email: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    is_builtin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     reviewed_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     rejection_reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
@@ -709,11 +728,102 @@ class AppInstallation(Base):
     app_id: Mapped[str] = mapped_column(ForeignKey("apps.id", ondelete="CASCADE"), nullable=False)
     seller_id: Mapped[str] = mapped_column(ForeignKey("sellers.id", ondelete="CASCADE"), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     scopes: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    config: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    installed_version: Mapped[str] = mapped_column(String(20), nullable=False, default="")
+    subscription_status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
+    trial_ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    last_error_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_event_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     installed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
     uninstalled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (UniqueConstraint("app_id", "seller_id", name="uq_app_seller"),)
+
+
+class AppEvent(Base):
+    __tablename__ = "app_events"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    app_id: Mapped[str] = mapped_column(ForeignKey("apps.id", ondelete="CASCADE"), nullable=False)
+    seller_id: Mapped[str] = mapped_column(ForeignKey("sellers.id", ondelete="CASCADE"), nullable=False)
+    installation_id: Mapped[str | None] = mapped_column(
+        ForeignKey("app_installations.id", ondelete="SET NULL")
+    )
+    event_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="ok")
+    message: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    payload: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    __table_args__ = (Index("ix_app_events_seller", "seller_id", "created_at"),)
+
+
+class SellerAppProfile(Base, TimestampMixin):
+    __tablename__ = "seller_app_profiles"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    seller_id: Mapped[str] = mapped_column(
+        ForeignKey("sellers.id", ondelete="CASCADE"), unique=True, nullable=False
+    )
+    business_category: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    target_segments: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    sales_channels: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    goals: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+
+class TrustRecord(Base, TimestampMixin):
+    __tablename__ = "trust_records"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    public_id: Mapped[str] = mapped_column(String(48), unique=True, nullable=False, index=True)
+    seller_id: Mapped[str] = mapped_column(ForeignKey("sellers.id", ondelete="CASCADE"), nullable=False)
+    subject_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    subject_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(60), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    title: Mapped[str] = mapped_column(String(160), nullable=False, default="")
+    summary: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    evidence: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    payload_hash: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (
+        Index("ix_trust_subject", "subject_type", "subject_id", "created_at"),
+        Index("ix_trust_seller", "seller_id", "created_at"),
+    )
+
+
+class WarrantyRegistration(Base, TimestampMixin):
+    __tablename__ = "warranty_registrations"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    public_id: Mapped[str] = mapped_column(String(48), unique=True, nullable=False, index=True)
+    seller_id: Mapped[str] = mapped_column(ForeignKey("sellers.id", ondelete="CASCADE"), nullable=False)
+    order_id: Mapped[str] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), nullable=False)
+    order_item_id: Mapped[str | None] = mapped_column(
+        ForeignKey("order_items.id", ondelete="SET NULL")
+    )
+    product_id: Mapped[str | None] = mapped_column(ForeignKey("products.id", ondelete="SET NULL"))
+    customer_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    serial_number: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
+    purchased_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+    __table_args__ = (
+        UniqueConstraint("order_item_id", name="uq_warranty_order_item"),
+        Index("ix_warranty_order", "order_id"),
+        Index("ix_warranty_seller", "seller_id", "created_at"),
+    )
 
 
 class OAuthClient(Base):

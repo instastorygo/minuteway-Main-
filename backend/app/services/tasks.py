@@ -9,7 +9,7 @@ import httpx
 
 from app.core.config import settings
 from app.core.db import SessionLocal
-from app.models import Notification, User, WebhookDelivery, WebhookEndpoint
+from app.models import App, AppEvent, AppInstallation, Notification, Seller, User, WebhookDelivery, WebhookEndpoint
 
 logger = logging.getLogger(__name__)
 
@@ -86,6 +86,64 @@ def deliver_webhook(payload: dict) -> None:
         except Exception as exc:
             delivery.last_error = str(exc)[:400]
             delivery.status = "failed"
+        db.commit()
+    finally:
+        db.close()
+
+
+def deliver_app_webhook(payload: dict) -> None:
+    db = SessionLocal()
+    try:
+        installation = db.get(AppInstallation, payload.get("installation_id"))
+        app = db.get(App, payload.get("app_id"))
+        seller = db.get(Seller, payload.get("seller_id"))
+        if not installation or not app or not seller:
+            return
+        url = (payload.get("url") or "").strip()
+        if not url:
+            return
+        body = json.dumps(payload.get("payload") or {}, separators=(",", ":"), sort_keys=True).encode()
+        secret = payload.get("secret") or ""
+        signature = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest() if secret else ""
+        headers = {
+            "Content-Type": "application/json",
+            "X-MinuteWay-App": app.slug,
+            "X-MinuteWay-Event": payload.get("event", ""),
+        }
+        if signature:
+            headers["X-MinuteWay-Signature"] = signature
+        event = AppEvent(
+            app_id=app.id,
+            seller_id=seller.id,
+            installation_id=installation.id,
+            event_type="webhook_sent",
+            status="ok",
+            message=f"Delivering {payload.get('event')} to {url}",
+            payload={"event": payload.get("event"), "url": url},
+        )
+        try:
+            response = httpx.post(url, content=body, headers=headers, timeout=10)
+            event.payload = {**event.payload, "response_code": response.status_code}
+            if not 200 <= response.status_code < 300:
+                event.status = "error"
+                event.event_type = "webhook_failed"
+                event.message = f"HTTP {response.status_code}: {response.text[:300]}"
+                installation.last_error = event.message
+                from app.core.utils import utcnow
+
+                installation.last_error_at = utcnow()
+        except Exception as exc:
+            event.status = "error"
+            event.event_type = "webhook_failed"
+            event.message = str(exc)[:400]
+            installation.last_error = event.message
+            from app.core.utils import utcnow
+
+            installation.last_error_at = utcnow()
+        db.add(event)
+        from app.core.utils import utcnow
+
+        installation.last_event_at = utcnow()
         db.commit()
     finally:
         db.close()

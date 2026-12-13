@@ -64,17 +64,79 @@ VERIFICATION_REQUEST_STATUSES = ("pending", "approved", "rejected")
 APP_STATUSES = ("draft", "pending", "approved", "rejected", "suspended")
 APP_SCOPES = (
     "catalogue:read",
+    "catalogue:write",
     "enquiries:read",
     "enquiries:write",
+    "orders:read",
+    "orders:write",
+    "customers:read",
+    "customers:write",
+    "reviews:read",
+    "reviews:write",
     "profile:read",
+    "profile:write",
     "webhooks:manage",
+    "trust:read",
+    "trust:write",
 )
+APP_CATEGORIES = (
+    "customer-acquisition",
+    "marketing-communication",
+    "catalogue-variants",
+    "cart-checkout",
+    "payments",
+    "shipping-logistics",
+    "customer-crm",
+    "loyalty-referrals",
+    "b2b-enquiries-quotations",
+    "product-authenticity",
+    "order-verification",
+    "warranty-after-sales",
+    "analytics-reporting",
+)
+APP_CATEGORY_ALIASES = {
+    "logistics": "shipping-logistics",
+    "shipping": "shipping-logistics",
+    "marketing": "marketing-communication",
+    "sales": "customer-acquisition",
+    "acquisition": "customer-acquisition",
+    "analytics": "analytics-reporting",
+    "reporting": "analytics-reporting",
+    "crm": "customer-crm",
+    "loyalty": "loyalty-referrals",
+    "referrals": "loyalty-referrals",
+    "catalogue": "catalogue-variants",
+    "catalog": "catalogue-variants",
+    "trust": "product-authenticity",
+    "authenticity": "product-authenticity",
+    "warranty": "warranty-after-sales",
+    "payments": "payments",
+}
+APP_SLOTS = ("storefront_header", "product_page", "checkout", "account", "order", "admin")
+APP_PRICING_MODELS = ("free", "one_time", "monthly", "usage", "commission")
+APP_INSTALLATION_STATUSES = ("active", "disabled", "uninstalled")
+APP_SUBSCRIPTION_STATUSES = ("trialing", "active", "past_due", "cancelled")
+APP_EVENT_TYPES = (
+    "installed", "uninstalled", "enabled", "disabled", "configured",
+    "version_updated", "webhook_sent", "webhook_failed", "error",
+)
+TRUST_SUBJECT_TYPES = (
+    "seller", "customer", "order", "product", "payment",
+    "fulfilment", "shipment", "warranty",
+)
+TRUST_STATUSES = ("pending", "verified", "failed", "revoked")
 WEBHOOK_EVENTS = (
     "enquiry.created",
     "quotation.sent",
     "enquiry.status_changed",
     "product.synced",
     "lead.created",
+    "order.created",
+    "order.status_changed",
+    "order.paid",
+    "order.shipped",
+    "order.delivered",
+    "trust.record.created",
 )
 INTEGRATION_PROVIDERS = ("website", "woocommerce", "custom")
 INTEGRATION_LEAD_STATUSES = ("new", "contacted", "qualified", "closed", "spam")

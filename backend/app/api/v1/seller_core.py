@@ -22,6 +22,7 @@ from app.models import (
     Seller,
     User,
 )
+from app.services.trust_engine import sync_product_identity
 from app.schemas.models import (
     CatalogueCreateIn,
     CatalogueOut,
@@ -200,6 +201,7 @@ def create_product(payload: ProductCreateIn, seller: CurrentSeller, user: Curren
                 stock_status=variant.stock_status,
             )
         )
+    sync_product_identity(db, product)
     audit.record(db, user, "product.created", "product", product.id, {"name": product.name})
     db.commit()
     return hydrate_product(db, product)
@@ -238,6 +240,7 @@ def update_product(
         setattr(product, field, value)
     if "name" in data and data["name"] and data["name"].strip() != previous_name:
         product.slug = unique_slug(db, Product, data["name"], exclude_id=product.id)
+    sync_product_identity(db, product)
     audit.record(db, user, "product.updated", "product", product.id, {"fields": sorted(data)})
     db.commit()
     return hydrate_product(db, product)

@@ -45,6 +45,7 @@ from app.schemas.models import (
 from app.services import audit
 from app.services.moderation import evaluate_report_target
 from app.services.serializers import catalogue_out, hydrate_product, seller_card
+from app.services.trust_engine import seller_trust_summary
 from app.services.website import public_website_payload, published_reviews, review_summary
 
 router = APIRouter(tags=["public"])
@@ -498,6 +499,7 @@ def seller_trust(slug: str, db: Session = Depends(get_db)):
             f"{seller.response_rate:.0f}% enquiry response rate" if seller.total_enquiries else "New seller",
             "No open reports" if open_reports == 0 else f"{open_reports} open report(s)",
         ],
+        "trust_ledger": seller_trust_summary(db, seller),
     }
 
 
@@ -505,6 +507,28 @@ def seller_trust(slug: str, db: Session = Depends(get_db)):
 def public_apps(db: Session = Depends(get_db)):
     rows = db.query(App).filter(App.status == "approved").order_by(App.install_count.desc(), App.name).all()
     return [AppOut.model_validate(a) for a in rows]
+
+
+@router.get("/apps/categories")
+def public_app_categories(db: Session = Depends(get_db)):
+    from app.services.apps import CATEGORY_META
+
+    rows = (
+        db.query(App.category, func.count(App.id))
+        .filter(App.status == "approved")
+        .group_by(App.category)
+        .all()
+    )
+    return [
+        {
+            "slug": slug,
+            "label": CATEGORY_META[slug][0],
+            "description": CATEGORY_META[slug][1],
+            "app_count": count,
+        }
+        for slug, count in rows
+        if slug in CATEGORY_META
+    ]
 
 
 @router.get("/apps/{slug}", response_model=AppOut)

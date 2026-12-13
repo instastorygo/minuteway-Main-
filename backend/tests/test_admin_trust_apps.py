@@ -133,7 +133,8 @@ def test_developer_app_review_and_seller_install(client, db):
 
     public = client.get("/api/v1/apps")
     assert public.status_code == 200
-    assert len(public.json()) == 1
+    assert any(item["slug"] == app["slug"] for item in public.json())
+    assert any(item["is_builtin"] for item in public.json())
 
     install = client.post(
         f"/api/v1/seller/apps/{app['slug']}/install",

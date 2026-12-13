@@ -1,6 +1,7 @@
 import math
 
 from fastapi import APIRouter, Depends, Query, Response
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
@@ -104,7 +105,12 @@ def my_orders(
     page_size: int = Query(default=20, ge=1, le=50),
 ):
     _require_customer(user)
-    query = db.query(Order).filter(Order.customer_user_id == user.id)
+    query = db.query(Order).filter(
+        or_(
+            Order.customer_user_id == user.id,
+            and_(Order.customer_user_id.is_(None), Order.customer_email == user.email),
+        )
+    )
     if status:
         query = query.filter(Order.status == status)
     query = query.order_by(Order.placed_at.desc())
@@ -139,7 +145,13 @@ def my_site_orders(
     website = _published_website(db, slug)
     query = (
         db.query(Order)
-        .filter(Order.seller_id == website.seller_id, Order.customer_user_id == user.id)
+        .filter(
+            Order.seller_id == website.seller_id,
+            or_(
+                Order.customer_user_id == user.id,
+                and_(Order.customer_user_id.is_(None), Order.customer_email == user.email),
+            ),
+        )
         .order_by(Order.placed_at.desc())
     )
     rows, total = paginate(query, page, page_size)

@@ -10,8 +10,6 @@ from app.core.errors import Conflict, NotFound, ValidationError
 from app.core.utils import new_id, utcnow
 from app.models import (
     ApiKey,
-    App,
-    AppInstallation,
     IntegrationConnection,
     IntegrationLead,
     Seller,
@@ -23,8 +21,6 @@ from app.models import (
 from app.schemas.models import (
     ApiKeyCreateIn,
     ApiKeyOut,
-    AppInstallIn,
-    AppOut,
     IntegrationCreateIn,
     IntegrationOut,
     LeadOut,
@@ -380,78 +376,3 @@ def update_integration_lead(
     db.commit()
     db.refresh(lead)
     return LeadOut.model_validate(lead)
-
-
-@router.get("/apps")
-def installed_apps(seller: CurrentSeller, db: Session = Depends(get_db)):
-    approved = db.query(App).filter(App.status == "approved").order_by(App.name).all()
-    installations = {
-        i.app_id: i
-        for i in db.query(AppInstallation).filter(AppInstallation.seller_id == seller.id).all()
-    }
-    return {
-        "apps": [AppOut.model_validate(a) for a in approved],
-        "installations": [
-            {
-                "app_id": i.app_id,
-                "status": i.status,
-                "scopes": i.scopes,
-                "installed_at": i.installed_at,
-            }
-            for i in installations.values()
-            if i.status == "active"
-        ],
-    }
-
-
-@router.post("/apps/{slug}/install", response_model=MessageOut, status_code=201)
-def install_app(
-    slug: str, payload: AppInstallIn, seller: CurrentSeller, user: CurrentUser, db: Session = Depends(get_db)
-):
-    app = db.query(App).filter(App.slug == slug, App.status == "approved").first()
-    if not app:
-        raise NotFound("App not found")
-    requested = set(payload.scopes or app.scopes or [])
-    if not requested.issubset(set(app.scopes or [])):
-        raise ValidationError("Requested scopes exceed the app's approved scopes")
-    installation = (
-        db.query(AppInstallation)
-        .filter(AppInstallation.app_id == app.id, AppInstallation.seller_id == seller.id)
-        .first()
-    )
-    if installation:
-        installation.status = "active"
-        installation.scopes = sorted(requested)
-        installation.uninstalled_at = None
-    else:
-        db.add(
-            AppInstallation(
-                app_id=app.id,
-                seller_id=seller.id,
-                status="active",
-                scopes=sorted(requested),
-            )
-        )
-        app.install_count += 1
-    audit.record(db, user, "app.installed", "app", app.id, {"scopes": sorted(requested)})
-    db.commit()
-    return MessageOut(message=f"{app.name} installed")
-
-
-@router.delete("/apps/{slug}/install", response_model=MessageOut)
-def uninstall_app(slug: str, seller: CurrentSeller, user: CurrentUser, db: Session = Depends(get_db)):
-    app = db.query(App).filter(App.slug == slug).first()
-    if not app:
-        raise NotFound("App not found")
-    installation = (
-        db.query(AppInstallation)
-        .filter(AppInstallation.app_id == app.id, AppInstallation.seller_id == seller.id)
-        .first()
-    )
-    if installation and installation.status == "active":
-        installation.status = "uninstalled"
-        installation.uninstalled_at = utcnow()
-        app.install_count = max(0, app.install_count - 1)
-        audit.record(db, user, "app.uninstalled", "app", app.id)
-        db.commit()
-    return MessageOut(message=f"{app.name} uninstalled")

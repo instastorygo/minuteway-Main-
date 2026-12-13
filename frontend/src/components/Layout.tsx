@@ -70,7 +70,7 @@ export function PublicLayout() {
                 {user.role === 'customer' ? (
                   <>
                     <Link className="im-get-price" to="/account/requirements">Get Best Price</Link>
-                    <Link className="im-action" to="/account/enquiries">{user.name.split(' ')[0]}</Link>
+                    <Link className="im-action" to="/account/profile">{user.name.split(' ')[0]}</Link>
                   </>
                 ) : null}
                 <button className="im-signout" onClick={() => void logout()} title="Sign out">Sign out</button>

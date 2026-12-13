@@ -14,7 +14,10 @@ import PublicSite from './pages/customer/PublicSite'
 import SiteCheckout from './pages/customer/SiteCheckout'
 import SiteLogin from './pages/customer/SiteLogin'
 import SiteAdmin from './pages/customer/SiteAdmin'
+import SiteAccount from './pages/customer/SiteAccount'
 import SiteOrderTracking from './pages/customer/SiteOrderTracking'
+import { ProductTrustPage, SellerTrustPage, TrustPage } from './pages/customer/Trust'
+import AccountProfile from './pages/customer/AccountProfile'
 import MyEnquiries from './pages/customer/MyEnquiries'
 import MyOrders from './pages/customer/MyOrders'
 import ExternalOrderTracking from './pages/customer/ExternalOrderTracking'
@@ -67,6 +70,7 @@ export default function App() {
         <Route path="enquiry/success" element={<CustomerOnly><EnquirySuccess /></CustomerOnly>} />
         <Route path="sell" element={<CustomerOnly><Sell /></CustomerOnly>} />
         <Route path="auth" element={<Auth />} />
+        <Route path="account/profile" element={<RequireAuth roles={['customer']}><AccountProfile /></RequireAuth>} />
         <Route path="account/orders" element={<RequireAuth roles={['customer']}><MyOrders /></RequireAuth>} />
         <Route path="account/enquiries" element={<RequireAuth roles={['customer', 'admin']}><MyEnquiries /></RequireAuth>} />
         <Route path="account/enquiries/:id" element={<RequireAuth roles={['customer', 'admin']}><CustomerEnquiryDetail /></RequireAuth>} />
@@ -80,9 +84,13 @@ export default function App() {
 
       <Route path="site/:slug" element={<PublicSite />} />
       <Route path="site/:slug/login" element={<SiteLogin />} />
+      <Route path="site/:slug/account" element={<SiteAccount />} />
       <Route path="site/:slug/admin" element={<SiteAdmin />} />
       <Route path="site/:slug/checkout" element={<SiteCheckout />} />
       <Route path="site/:slug/order/:token" element={<SiteOrderTracking />} />
+      <Route path="trust/product/:publicId" element={<ProductTrustPage />} />
+      <Route path="trust/seller/:slug" element={<SellerTrustPage />} />
+      <Route path="trust/:publicId" element={<TrustPage />} />
 
       <Route path="seller/onboarding" element={<RequireAuth><SellerOnboarding /></RequireAuth>} />
       <Route path="seller" element={<RequireAuth><SellerLayout /></RequireAuth>}>

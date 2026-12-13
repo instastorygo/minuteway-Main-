@@ -69,6 +69,19 @@ def create_app(payload: AppCreateIn, user: CurrentDeveloper, db: Session = Depen
         website_url=payload.website_url.strip(),
         scopes=payload.scopes,
         status="draft",
+        app_type=payload.app_type.strip(),
+        pricing_model=payload.pricing_model,
+        price_paise=payload.price_paise,
+        trial_days=payload.trial_days,
+        version=payload.version.strip() or "1.0.0",
+        config_schema=payload.config_schema,
+        default_config=payload.default_config,
+        extension_slots=payload.extension_slots,
+        compatibility=payload.compatibility,
+        benefits=payload.benefits,
+        permissions_explained=payload.permissions_explained,
+        docs_url=payload.docs_url.strip(),
+        support_email=payload.support_email.strip(),
     )
     db.add(app)
     audit.record(db, user, "app.created", "app", app.id, {"name": app.name})

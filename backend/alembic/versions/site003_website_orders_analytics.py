@@ -27,7 +27,7 @@ def upgrade() -> None:
             sa.Column(
                 "website_id",
                 sa.String(length=36),
-                sa.ForeignKey("seller_websites.id", ondelete="SET NULL"),
+                sa.ForeignKey("seller_websites.id", ondelete="SET NULL", name="fk_orders_website_id"),
                 nullable=True,
             )
         )

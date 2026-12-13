@@ -18,6 +18,7 @@ from app.models import (
     User,
 )
 from app.services.external_orders import checkout_target
+from app.services.trust_engine import product_trust_id
 from app.schemas.models import (
     CatalogueOut,
     CategoryOut,
@@ -69,6 +70,7 @@ def hydrate_product(db: Session, product: Product) -> ProductOut:
     data.variants = [VariantOut.model_validate(v) for v in variants]
     data.seller = seller_card(seller)
     data.website_slug = website.slug if website else ""
+    data.trust_id = product_trust_id(db, product)
     data.website_name = website.name if website else ""
     data.seller_whatsapp = seller.whatsapp_number if seller else ""
     checkout_mode, checkout_label, _url = checkout_target(seller, website, product)
