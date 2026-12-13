@@ -378,7 +378,7 @@ export function WebsiteView({ data, preview = false }: { data: PublicWebsite; pr
               <span>✓ Buy directly from the seller</span>
               <span>✓ Checkout stays on this website</span>
               <span>✓ Reviews from real buyers</span>
-              {trust_badge?.verified ? <span>✓ {trust_badge.verified_orders} verified order{trust_badge.verified_orders === 1 ? '' : 's'}</span> : null}
+              {trust_badge?.verified && trust_badge.verified_orders > 0 ? <span>✓ {trust_badge.verified_orders} verified order{trust_badge.verified_orders === 1 ? '' : 's'}</span> : null}
               {warrantyExt ? <span>✓ Warranty registration</span> : null}
               {loyaltyExt ? <span>★ {loyaltyExt.title}</span> : null}
             </div>
