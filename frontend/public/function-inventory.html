@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MinuteWay — Function Inventory & India Launch Plan</title>
+<style>
+:root{--navy:#102A43;--teal:#0D9488;--bg:#F8FAFC;--line:#E2E8F0;--muted:#64748B;--ink:#243B53;--amber:#B45309}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif}
+.wrap{max-width:1180px;margin:auto;padding:38px 22px 70px}
+h1{font-size:32px;line-height:1.15;color:var(--navy);margin:0 0 8px;letter-spacing:-.5px}
+h2{font-size:20px;color:var(--navy);margin:36px 0 12px}
+h3{font-size:15px;color:var(--navy);margin:0 0 6px}
+p{color:var(--muted);margin:0 0 12px}
+.eyebrow{font-size:11px;letter-spacing:1.4px;color:var(--teal);font-weight:800;text-transform:uppercase}
+.lead{font-size:15px;max-width:900px}
+.card{background:white;border:1px solid var(--line);border-radius:14px;padding:20px;margin:14px 0;box-shadow:0 1px 2px rgba(16,42,67,.03)}
+table{width:100%;border-collapse:collapse;margin-top:10px}th,td{text-align:left;border-bottom:1px solid var(--line);padding:11px 10px;font-size:12.5px;vertical-align:top}
+th{color:var(--muted);background:#FBFCFD;font-size:10.5px;text-transform:uppercase;letter-spacing:.45px}
+tr:last-child td{border-bottom:none}
+td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;color:var(--navy);white-space:nowrap}
+.badge{display:inline-block;background:#E6F5F3;color:#087F77;padding:3px 8px;border-radius:20px;font-size:10px;font-weight:800;white-space:nowrap}
+.badge.amber{background:#FFF4E5;color:#9A5B00}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.grid.two{grid-template-columns:repeat(2,1fr)}
+.role{background:white;border:1px solid var(--line);border-radius:12px;padding:16px}
+.role p{font-size:12.5px}.role ul{margin:8px 0 0;padding-left:18px;color:#42566B;font-size:12.5px}.role li{margin:4px 0}
+.note{background:#FFF9EB;border:1px solid #FDE7B1;color:#805B14;border-radius:11px;padding:14px 16px;font-size:12.5px}
+.ok{background:#ECFDF5;border:1px solid #A7F3D0;color:#065F46;border-radius:11px;padding:14px 16px;font-size:12.5px}
+a{color:var(--teal);font-weight:700;text-decoration:none}a:hover{text-decoration:underline}
+.footer{color:#94A3B8;font-size:11px;margin-top:38px;text-align:center}
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+.kpi div{background:white;border:1px solid var(--line);border-radius:12px;padding:14px}
+.kpi strong{display:block;font-size:22px;color:var(--navy);line-height:1.1}
+.kpi span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.plan{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.plan .card{margin:0}
+.plan .step{font-size:11px;font-weight:800;color:var(--teal);letter-spacing:.6px}
+.plan h3{margin:3px 0 6px}
+ul.tight{margin:6px 0 0;padding-left:18px}ul.tight li{margin:4px 0}
+@media(max-width:900px){.grid,.grid.two,.split,.plan,.kpi{grid-template-columns:1fr 1fr}.wrap{padding:28px 16px 50px}h1{font-size:27px}}
+@media(max-width:600px){.grid,.grid.two,.split,.plan,.kpi{grid-template-columns:1fr}table{font-size:11px}th,td{padding:8px 6px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="eyebrow">Static analysis + India launch plan</div>
+<h1>MinuteWay function inventory</h1>
+<p class="lead">Counts from the four latest uploaded ZIP archives. Named functions, methods, named arrow functions and route handlers are included. <code>node_modules</code>, <code>.git</code>, <code>dist</code>, <code>.venv</code>, <code>__pycache__</code> and binary uploads are excluded. Test functions and migrations are counted separately.</p>
+
+<div class="kpi">
+<div><strong>4</strong><span>archives read</span></div>
+<div><strong>~4,150</strong><span>callable definitions</span></div>
+<div><strong>842</strong><span>API route handlers</span></div>
+<div><strong>199</strong><span>table definitions*</span></div>
+</div>
+
+<div class="card">
+<h2 style="margin-top:0">Totals by archive</h2>
+<table>
+<thead><tr><th>Archive</th><th>Files</th><th>Lines</th><th>API routes</th><th>Code functions</th><th>DB tables</th><th>Tests</th></tr></thead>
+<tbody>
+<tr>
+<td><strong>MinuteWay-App-Marketplace-Update (3).zip</strong><br><span class="badge">Express + SQLite + React</span></td>
+<td class="num">110</td><td class="num">21,300</td><td class="num">155</td>
+<td class="num">357<br><small>JS/TS callables</small></td><td class="num">40</td><td class="num">11</td>
+</tr>
+<tr>
+<td><strong>MinuteWay_source_2026-12-04.zip</strong><br><span class="badge">FastAPI + PostgreSQL + static HTML</span></td>
+<td class="num">359</td><td class="num">101,321</td><td class="num">442</td>
+<td class="num">2,500 Python<br><small>+ 622 inline HTML JS</small></td><td class="num">92</td><td class="num">782</td>
+</tr>
+<tr>
+<td><strong>minuteway-code (1).zip</strong><br><span class="badge">Express + SQLite + React</span></td>
+<td class="num">125</td><td class="num">26,930</td><td class="num">203</td>
+<td class="num">480<br><small>JS/TS callables</small></td><td class="num">51</td><td class="num">19</td>
+</tr>
+<tr>
+<td><strong>minuteway-prototype (1).zip</strong><br><span class="badge">FastAPI + SQLite + React + storefront service</span></td>
+<td class="num">41</td><td class="num">10,134</td><td class="num">42</td>
+<td class="num">219<br><small>141 Python + 78 JSX</small></td><td class="num">16</td><td class="num">12</td>
+</tr>
+</tbody>
+</table>
+<p style="margin-top:12px"><strong>Raw total:</strong> ~4,150–4,180 callable definitions and 842 API route handlers. Archive 1 and archive 3 overlap heavily, so unique product code is closer to ~3,800 functions. Archive 2 alone is the largest.</p>
+</div>
+
+<h2>Customer / seller / developer surface</h2>
+<p>Role counts are approximate because auth, orders, notifications and some actions are shared. The split below follows the main audience of each module or screen.</p>
+<table>
+<thead><tr><th>Archive</th><th>Customer</th><th>Seller</th><th>Developer</th></tr></thead>
+<tbody>
+<tr>
+<td><strong>App Marketplace Update</strong></td>
+<td><strong>~16 screens, ~30 public/auth routes.</strong> Storefront, product detail, checkout, order tracking, QR verification, warranty, public claim, login/register/reset.</td>
+<td><strong>~22 screens, ~124 routes.</strong> Dashboard, onboarding, products, categories, inventory, orders, customers, discounts, payments, shipping, invoices, warranty, claims, returns, analytics, online store, staff, settings.</td>
+<td><strong>5 routes, no portal.</strong> App marketplace install/uninstall (3), integrations status (1), Razorpay webhook (1). “Developer apps” is still a placeholder.</td>
+</tr>
+<tr>
+<td><strong>Source 2026-12-04</strong></td>
+<td><strong>Verification + storefront + trust.</strong> Scan/verify product unit, storefront, cart, checkout, orders, tracking, returns, claims, warranty, invoice, rewards, wishlist, gift handover, PWA, mobile OTP.</td>
+<td><strong>67 vendor routes in the vendor router alone.</strong> Self-registration, shop setup wizard, catalogue, variants, bulk tiers, per-unit QR, orders, packing photos, dispatch, claims, returns, offers, WhatsApp Business, plans, branches, analytics, payouts.</td>
+<td><strong>0 dedicated endpoints.</strong> No developer portal. Developer surface is the 442-route REST API, 92 tables, 403 service functions and OpenAPI docs.</td>
+</tr>
+<tr>
+<td><strong>minuteway-code</strong></td>
+<td><strong>~13 screens, 42 public/auth routes.</strong> Landing, storefront, product, checkout, tracking, public discover, public catalogue, private catalogue token, video shopping, checkout link, QR verification, warranty, claims.</td>
+<td><strong>~23 screens, ~160 routes.</strong> Full seller back office plus Discovery Studio, catalogues, offers, videos, checkout links, saved shops, store verification.</td>
+<td><strong>2 routes, no portal.</strong> Integrations status (1) and Razorpay webhook (1). Clean Express route modules, 51 tables, 19 tests.</td>
+</tr>
+<tr>
+<td><strong>Prototype</strong></td>
+<td><strong>6 screens.</strong> WhatsApp agent/chat, catalogue, checkout, orders, order detail, returns. Also customer risk dispute view.</td>
+<td><strong>3 seller screens + order operations.</strong> Dashboard, seller orders, risk; packing proof, dispatch, delivery, COD confirmation, returns decisions.</td>
+<td><strong>42 routes total, no auth.</strong> Architecture page, two real services, 16 tables, 12 tests. Good reference for connector/reservation/idempotency logic.</td>
+</tr>
+</tbody>
+</table>
+
+<h2>What each archive is</h2>
+<div class="grid">
+<div class="role"><h3>App Marketplace Update</h3><p>Seller commerce back office with an app-install catalogue.</p><ul><li>Express + SQLite + React</li><li>25 page files, 43 exported screens</li><li>App marketplace routes; developer apps placeholder</li></ul></div>
+<div class="role"><h3>Source 2026-12-04</h3><p>Biggest codebase, but a different product: product-unit authenticity, warranty, evidence and claims.</p><ul><li>FastAPI + PostgreSQL</li><li>4 static HTML apps</li><li>92 tables, 782 test functions</li></ul></div>
+<div class="role"><h3>minuteway-code</h3><p>Broadest discovery + seller commerce build. Best base for a marketplace.</p><ul><li>Discover, catalogues, offers, videos</li><li>29 page files, 60 exported components</li><li>203 route handlers, 51 tables</li></ul></div>
+<div class="role"><h3>Prototype</h3><p>Small but real website + WhatsApp commerce prototype.</p><ul><li>Two services</li><li>Order, packing, dispatch, returns</li><li>COD risk and disputes</li></ul></div>
+<div class="role"><h3>Overlap warning</h3><p>Archive 1 and archive 3 are the same code family. Archive 3 is effectively the newer superset with discovery; archive 1 adds the app marketplace module.</p></div>
+<div class="role"><h3>Visual feature map</h3><p>Open the standalone preview for the seller workspace and customer pages.</p><p><a href="/preview.html">Open the feature preview →</a></p></div>
+</div>
+
+<h2>Fast India adoption plan</h2>
+<div class="card">
+<h3 style="font-size:17px">Positioning</h3>
+<p style="font-size:14px;color:var(--ink)"><strong>“Post one requirement. Get 3 comparable quotes from verified nearby suppliers within 24 hours. Chat and close on WhatsApp. Every seller gets a free catalogue and storefront.”</strong></p>
+<p>Do not build “IndiaMART + Alibaba + Udaan for all India.” Win one cluster and one category first. Compete on verified supply and response speed, not listing count.</p>
+</div>
+
+<div class="plan">
+<div class="card"><div class="step">DAYS 0–30</div><h3>Supply first</h3><ul class="tight"><li>Pick one cluster + one category.</li><li>Interview 20 buyers and 20 sellers.</li><li>Onboard 25 verified sellers.</li><li>Help each add 10–20 products with real photos and MOQ.</li><li>Run 50 RFQs manually; promise 3 quotes in 24 hours.</li></ul></div>
+<div class="card"><div class="step">DAYS 31–60</div><h3>Demand and proof</h3><ul class="tight"><li>100 verified sellers, 250–500 buyers.</li><li>Trade associations, industrial WhatsApp groups, exhibitions, long-tail search.</li><li>100+ RFQs; measure time to first quote and quote-to-order.</li><li>Add WhatsApp share, quote PDF, catalogue links.</li></ul></div>
+<div class="card"><div class="step">DAYS 61–90</div><h3>Monetize and repeat</h3><ul class="tight"><li>200 sellers, 500+ buyers, 250+ RFQs.</li><li>Paid seller pilots after free trial.</li><li>Sample requests and first-transaction protection.</li><li>Logistics and GST/invoicing partners.</li><li>Expand category inside the same cluster, not a new city.</li></ul></div>
+</div>
+
+<div class="split" style="margin-top:14px">
+<div class="card">
+<h3>Build now</h3>
+<ul class="tight">
+<li>GSTIN, Udyam, phone, video and factory-photo verification</li>
+<li>Verification levels and response-rate badges</li>
+<li>Structured RFQ: specs, target price, delivery pincode/date, sample, tax terms, attachments</li>
+<li>Structured quote: MOQ, tax, freight, delivery days, validity, payment terms, warranty</li>
+<li>Landed-cost quote comparison and accept</li>
+<li>WhatsApp share for requirement, quote and catalogue; quote PDF</li>
+<li>Seller storefront with photos, MOQ, price tiers, stock and GST invoice</li>
+<li>Search filters: city, verified, MOQ, response time, sample</li>
+<li>Admin verification queue, spam control, disputes</li>
+<li>Mobile-first PWA and Hindi onboarding</li>
+</ul>
+</div>
+<div class="card">
+<h3>Build later</h3>
+<ul class="tight">
+<li>Escrow and sample-order protection</li>
+<li>Logistics aggregation</li>
+<li>Credit / BNPL partnerships</li>
+<li>Reviews and verified-transaction badges</li>
+<li>Saved searches and RFQ alerts</li>
+<li>Bulk catalogue upload and ERP/API integrations</li>
+<li>AI matching, quote drafting and translation</li>
+<li>Voice RFQ and regional languages</li>
+<li>Native mobile apps</li>
+</ul>
+</div>
+</div>
+
+<div class="grid two" style="margin-top:14px">
+<div class="card">
+<h3>Monetization</h3>
+<ul class="tight">
+<li><strong>Buyers:</strong> free.</li>
+<li><strong>Sellers:</strong> free storefront for the first 3 months.</li>
+<li>Then ₹499–₹1,999/month or ₹100–₹300 per qualified RFQ.</li>
+<li>Later: 0.5–2% success fee on first closed transaction.</li>
+<li>Add-ons: verification, catalogue photography, logistics, credit referral.</li>
+</ul>
+</div>
+<div class="card">
+<h3>Metrics that matter</h3>
+<ul class="tight">
+<li>Verified sellers activated and catalogue completeness</li>
+<li>Seller response rate and time to first quote</li>
+<li>Quotes per RFQ — target 3+</li>
+<li>Quote-to-order conversion and repeat RFQ rate</li>
+<li>GMV, take rate, CAC payback, dispute rate</li>
+</ul>
+</div>
+</div>
+
+<div class="note" style="margin-top:16px"><strong>Do not do:</strong> onboard all categories, allow unverified sellers, compete on listing count, charge buyers, build inventory/credit/escrow on day one, rely only on SEO, or build a heavy app before WhatsApp/PWA works.</div>
+
+<div class="ok" style="margin-top:16px"><strong>One-line strategy:</strong> Win one cluster with verified sellers and a 24-hour quote promise, deliver the workflow on WhatsApp, and only then add transactions, logistics and credit.</div>
+
+<h2>Live links</h2>
+<div class="card">
+<p><a href="/">Open the MinuteWay app →</a></p>
+<p><a href="https://work-2-pkpkfinonascdqqh.prod-runtime.all-hands.dev/docs">Open the backend API docs →</a></p>
+<p><a href="/preview.html">Open the standalone feature preview →</a></p>
+</div>
+
+<div class="note" style="margin-top:24px"><strong>Note:</strong> These are static counts, not runtime usage. Some archives overlap or are earlier versions of each other. Role counts split shared endpoints by their main audience. *199 table definitions across all four archives; archives 1 and 3 share many of the same tables.</div>
+<div class="footer">MinuteWay function inventory &amp; India launch plan · generated from the four latest uploaded ZIP archives</div>
+</div>
+</body>
+</html>

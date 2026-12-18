@@ -1,0 +1,746 @@
+import secrets
+
+from sqlalchemy.orm import Session
+
+from app.core.security import hash_password
+from app.models import App, User
+
+ALL_SELLERS = [
+    "retail_shop",
+    "wholesale_supplier",
+    "manufacturer",
+    "distributor",
+    "artisan",
+    "service_provider",
+    "brand",
+    "online_seller",
+]
+PHYSICAL_SELLERS = [
+    "retail_shop",
+    "wholesale_supplier",
+    "manufacturer",
+    "distributor",
+    "artisan",
+    "brand",
+    "online_seller",
+]
+
+FIELD = lambda key, label, kind="text", default="", help_text="": {
+    "key": key,
+    "label": label,
+    "type": kind,
+    "default": default,
+    "help": help_text,
+}
+
+
+def _schema(*fields: dict) -> dict:
+    return {"fields": list(fields)}
+
+
+def _config(*fields: dict) -> dict:
+    return {field["key"]: field["default"] for field in fields}
+
+
+BUILTIN_APPS = [
+    {
+        "slug": "trust-badge",
+        "name": "MinuteWay Trust Badge",
+        "tagline": "Show buyers a verifiable trust signal on every page.",
+        "description": "Adds a MinuteWay trust badge to your storefront and order pages. Buyers can see your verification status, verified order count and product identities. The badge is backed by the central MinuteWay trust ledger, not a static image.",
+        "category": "product-authenticity",
+        "app_type": "storefront",
+        "pricing_model": "free",
+        "price_paise": 0,
+        "trial_days": 0,
+        "version": "1.2.0",
+        "scopes": ["profile:read", "trust:read", "orders:read"],
+        "extension_slots": ["storefront_header", "product_page", "order"],
+        "compatibility": {"requires_website": True, "seller_types": ALL_SELLERS},
+        "benefits": [
+            "Buyers see a live trust signal instead of an unverifiable claim.",
+            "Verified orders and product identities are counted automatically.",
+        ],
+        "permissions_explained": {
+            "profile:read": "Read your business name, city and verification status.",
+            "trust:read": "Read trust records linked to your seller account.",
+            "orders:read": "Count verified orders for the badge.",
+        },
+        "config_schema": _schema(
+            FIELD("title", "Badge title", "text", "MinuteWay verified seller"),
+            FIELD("message", "Short message", "text", "Every order has a verifiable MinuteWay record."),
+            FIELD("show_order_count", "Show verified order count", "boolean", "true"),
+        ),
+        "default_config": {"title": "MinuteWay verified seller", "message": "Every order has a verifiable MinuteWay record.", "show_order_count": "true"},
+    },
+    {
+        "slug": "authenticity-qr",
+        "name": "Product Authenticity QR",
+        "tagline": "Give every product a scannable trust identity.",
+        "description": "Issues a stable MinuteWay identity for each product and adds a QR code buyers can scan. The public verification page shows the product, seller and trust chain. Use it for brands, spare parts, handicrafts and any product where authenticity matters.",
+        "category": "product-authenticity",
+        "app_type": "storefront",
+        "pricing_model": "free",
+        "price_paise": 0,
+        "version": "1.1.0",
+        "scopes": ["catalogue:read", "trust:read", "trust:write"],
+        "extension_slots": ["product_page", "order"],
+        "compatibility": {"requires_website": True, "seller_types": ALL_SELLERS},
+        "benefits": [
+            "Buyers can scan and verify a product before or after purchase.",
+            "Creates a reusable product identity for warranty and support.",
+        ],
+        "permissions_explained": {
+            "catalogue:read": "Read your product names, SKUs and prices.",
+            "trust:read": "Read the product trust identity.",
+            "trust:write": "Create the product identity record.",
+        },
+        "config_schema": _schema(
+            FIELD("button_label", "Verify button label", "text", "Verify authenticity"),
+            FIELD("show_qr", "Show QR code on product page", "boolean", "true"),
+        ),
+        "default_config": {"button_label": "Verify authenticity", "show_qr": "true"},
+    },
+    {
+        "slug": "warranty-registry",
+        "name": "Warranty Registry",
+        "tagline": "Register warranties and keep after-sales proof.",
+        "description": "Lets buyers register a warranty against an order item and gives both sides a permanent, verifiable warranty record. Useful for electronics, machinery, furniture, appliances and branded goods.",
+        "category": "warranty-after-sales",
+        "app_type": "storefront",
+        "pricing_model": "monthly",
+        "price_paise": 29900,
+        "trial_days": 14,
+        "version": "1.3.0",
+        "scopes": ["orders:read", "customers:read", "trust:write", "profile:read"],
+        "extension_slots": ["product_page", "order", "account"],
+        "compatibility": {
+            "requires_website": True,
+            "seller_types": ["retail_shop", "manufacturer", "distributor", "brand", "online_seller", "wholesale_supplier"],
+        },
+        "benefits": [
+            "Customers keep a warranty record they can find later.",
+            "Support can verify purchase date, serial number and seller.",
+        ],
+        "permissions_explained": {
+            "orders:read": "Match a warranty to the correct order item.",
+            "customers:read": "Show the warranty in the buyer's account.",
+            "trust:write": "Create a verifiable warranty record.",
+            "profile:read": "Show the seller identity on the warranty page.",
+        },
+        "config_schema": _schema(
+            FIELD("default_months", "Default warranty months", "number", "12"),
+            FIELD("message", "Warranty message", "text", "Register your warranty to keep proof of purchase."),
+            FIELD("support_email", "Warranty support email", "text", ""),
+        ),
+        "default_config": {"default_months": "12", "message": "Register your warranty to keep proof of purchase.", "support_email": ""},
+    },
+    {
+        "slug": "order-verification",
+        "name": "Order Verification",
+        "tagline": "Add a verifiable handover step to every order.",
+        "description": "Generates a one-time handover code for orders and lets the seller verify it at delivery. Reduces disputes on cash-on-delivery orders and creates a trust record that the buyer received the order.",
+        "category": "order-verification",
+        "app_type": "storefront",
+        "pricing_model": "monthly",
+        "price_paise": 19900,
+        "trial_days": 14,
+        "version": "1.1.0",
+        "scopes": ["orders:read", "orders:write", "trust:write", "customers:read"],
+        "extension_slots": ["checkout", "order", "account"],
+        "compatibility": {"requires_website": True, "seller_types": ALL_SELLERS},
+        "benefits": [
+            "Fewer delivery disputes and clearer handover proof.",
+            "Useful for high-value and cash-on-delivery orders.",
+        ],
+        "permissions_explained": {
+            "orders:read": "Read the order and its handover status.",
+            "orders:write": "Store the verification result on the order.",
+            "trust:write": "Create a verified handover record.",
+            "customers:read": "Show the code to the buyer in their account.",
+        },
+        "config_schema": _schema(
+            FIELD("message", "Buyer message", "text", "Share this code with the delivery person."),
+            FIELD("require_for_cod", "Require for cash-on-delivery orders", "boolean", "true"),
+        ),
+        "default_config": {"message": "Share this code with the delivery person.", "require_for_cod": "true"},
+    },
+    {
+        "slug": "cod-fee",
+        "name": "COD Fee",
+        "tagline": "Recover the real cost of cash-on-delivery.",
+        "description": "Adds a configurable fee when a buyer chooses cash on delivery. The fee is shown at checkout, stored on the order and included in the total. Helps sellers reduce loss-making COD orders.",
+        "category": "payments",
+        "app_type": "checkout",
+        "pricing_model": "free",
+        "price_paise": 0,
+        "version": "1.0.0",
+        "scopes": ["orders:write"],
+        "extension_slots": ["checkout", "order"],
+        "compatibility": {"requires_website": True, "seller_types": ALL_SELLERS},
+        "benefits": ["Recovers cash-handling cost without blocking COD buyers."],
+        "permissions_explained": {"orders:write": "Add the fee to the order total."},
+        "config_schema": _schema(
+            FIELD("fee_paise", "COD fee in paise", "number", "4900"),
+            FIELD("label", "Fee label", "text", "Cash-on-delivery handling fee"),
+        ),
+        "default_config": {"fee_paise": "4900", "label": "Cash-on-delivery handling fee"},
+    },
+    {
+        "slug": "loyalty-points",
+        "name": "Loyalty Points",
+        "tagline": "Turn repeat buyers into a habit.",
+        "description": "Awards points on delivered orders and shows the balance in the buyer's account. Sellers can configure points per ₹100 and a signup bonus. Points are stored as trust-backed order rewards.",
+        "category": "loyalty-referrals",
+        "app_type": "storefront",
+        "pricing_model": "monthly",
+        "price_paise": 39900,
+        "trial_days": 14,
+        "version": "1.2.0",
+        "scopes": ["orders:read", "customers:read", "trust:read"],
+        "extension_slots": ["storefront_header", "account", "order"],
+        "compatibility": {"requires_website": True, "seller_types": ALL_SELLERS},
+        "benefits": ["Increases repeat purchase rate and average order value."],
+        "permissions_explained": {
+            "orders:read": "Calculate points from delivered orders.",
+            "customers:read": "Show the buyer's points balance.",
+            "trust:read": "Link points to verifiable orders.",
+        },
+        "config_schema": _schema(
+            FIELD("points_per_100", "Points per ₹100", "number", "5"),
+            FIELD("signup_bonus", "Signup bonus points", "number", "50"),
+            FIELD("message", "Programme message", "text", "Earn points every time you shop."),
+        ),
+        "default_config": {"points_per_100": "5", "signup_bonus": "50", "message": "Earn points every time you shop."},
+    },
+    {
+        "slug": "review-booster",
+        "name": "Review Booster",
+        "tagline": "Ask happy buyers for a review at the right time.",
+        "description": "Adds a review request to delivered orders and the buyer account. Reviews submitted with an order token are marked verified, which strengthens your storefront trust signals.",
+        "category": "customer-crm",
+        "app_type": "storefront",
+        "pricing_model": "free",
+        "price_paise": 0,
+        "version": "1.1.0",
+        "scopes": ["orders:read", "reviews:read", "reviews:write", "customers:read"],
+        "extension_slots": ["order", "account"],
+        "compatibility": {"requires_website": True, "requires_orders": True, "seller_types": ALL_SELLERS},
+        "benefits": ["More verified reviews and stronger social proof."],
+        "permissions_explained": {
+            "orders:read": "Find delivered orders eligible for a review request.",
+            "reviews:read": "Show existing reviews.",
+            "reviews:write": "Attach the review to the order as verified.",
+            "customers:read": "Show the request in the buyer's account.",
+        },
+        "config_schema": _schema(
+            FIELD("delay_days", "Ask after delivery (days)", "number", "2"),
+            FIELD("message", "Review request message", "text", "How was your order? Share a quick review."),
+        ),
+        "default_config": {"delay_days": "2", "message": "How was your order? Share a quick review."},
+    },
+    {
+        "slug": "whatsapp-catalog",
+        "name": "WhatsApp Catalogue",
+        "tagline": "Let buyers ask, share and order on WhatsApp.",
+        "description": "Adds a WhatsApp action to the storefront, product cards and checkout. Buyers can share a product or ask a question without leaving the buying journey.",
+        "category": "marketing-communication",
+        "app_type": "storefront",
+        "pricing_model": "free",
+        "price_paise": 0,
+        "version": "1.2.0",
+        "scopes": ["catalogue:read", "profile:read"],
+        "extension_slots": ["storefront_header", "product_page", "checkout"],
+        "compatibility": {"requires_website": True, "seller_types": ALL_SELLERS},
+        "benefits": ["Captures buyers who prefer chat over forms."],
+        "permissions_explained": {
+            "catalogue:read": "Build a shareable product message.",
+            "profile:read": "Use your WhatsApp number and business name.",
+        },
+        "config_schema": _schema(
+            FIELD("message", "Prefilled message", "text", "Hi! I want to know more about this product."),
+            FIELD("show_floating_button", "Show floating WhatsApp button", "boolean", "true"),
+        ),
+        "default_config": {"message": "Hi! I want to know more about this product.", "show_floating_button": "true"},
+    },
+    {
+        "slug": "abandoned-cart",
+        "name": "Abandoned Cart Recovery",
+        "tagline": "Bring back buyers who almost checked out.",
+        "description": "Detects checkout starts that do not become orders and gives the seller a recovery list with buyer contact details. Use it to follow up on high-intent buyers.",
+        "category": "customer-acquisition",
+        "app_type": "storefront",
+        "pricing_model": "monthly",
+        "price_paise": 29900,
+        "trial_days": 14,
+        "version": "1.0.0",
+        "scopes": ["orders:read", "customers:read", "catalogue:read"],
+        "extension_slots": ["checkout", "admin"],
+        "compatibility": {"requires_website": True, "seller_types": ALL_SELLERS},
+        "benefits": ["Recovers revenue from high-intent checkout drop-offs."],
+        "permissions_explained": {
+            "orders:read": "Compare checkout starts with placed orders.",
+            "customers:read": "Show contact details for follow-up.",
+            "catalogue:read": "Show which product was in the cart.",
+        },
+        "config_schema": _schema(
+            FIELD("delay_hours", "Follow up after (hours)", "number", "4"),
+            FIELD("message", "Follow-up message", "text", "You left something in your cart. Can we help?"),
+        ),
+        "default_config": {"delay_hours": "4", "message": "You left something in your cart. Can we help?"},
+    },
+    {
+        "slug": "seo-booster",
+        "name": "Storefront SEO Booster",
+        "tagline": "Help buyers find your website on search.",
+        "description": "Adds structured product and business metadata to the storefront and checks for missing titles, descriptions and images. Recommendations are based on your actual catalogue.",
+        "category": "customer-acquisition",
+        "app_type": "storefront",
+        "pricing_model": "free",
+        "price_paise": 0,
+        "version": "1.0.0",
+        "scopes": ["catalogue:read", "profile:read"],
+        "extension_slots": ["storefront_header", "admin"],
+        "compatibility": {"requires_website": True, "seller_types": ALL_SELLERS},
+        "benefits": ["More organic discovery from search engines."],
+        "permissions_explained": {
+            "catalogue:read": "Read product titles, descriptions and images.",
+            "profile:read": "Read business name, city and contact details.",
+        },
+        "config_schema": _schema(
+            FIELD("title", "Search title", "text", ""),
+            FIELD("description", "Search description", "text", ""),
+        ),
+        "default_config": {"title": "", "description": ""},
+    },
+    {
+        "slug": "checkout-upsell",
+        "name": "Checkout Upsell",
+        "tagline": "Offer one relevant add-on at checkout.",
+        "description": "Shows a configurable upsell message and product suggestion at checkout when the cart crosses a threshold. Keep it simple: one relevant add-on, not a wall of offers.",
+        "category": "cart-checkout",
+        "app_type": "checkout",
+        "pricing_model": "free",
+        "price_paise": 0,
+        "version": "1.0.0",
+        "scopes": ["catalogue:read", "orders:write"],
+        "extension_slots": ["checkout"],
+        "compatibility": {"requires_website": True, "seller_types": ALL_SELLERS},
+        "benefits": ["Lifts average order value without extra ad spend."],
+        "permissions_explained": {
+            "catalogue:read": "Choose a relevant product to suggest.",
+            "orders:write": "Record the upsell shown on the order.",
+        },
+        "config_schema": _schema(
+            FIELD("message", "Upsell message", "text", "Add a matching accessory before checkout."),
+            FIELD("min_total_paise", "Show above cart value (paise)", "number", "50000"),
+        ),
+        "default_config": {"message": "Add a matching accessory before checkout.", "min_total_paise": "50000"},
+    },
+    {
+        "slug": "catalogue-variants",
+        "name": "Catalogue Variants",
+        "tagline": "Keep sizes, colours and pack sizes organised.",
+        "description": "Adds variant-aware product presentation and bulk price breaks to the storefront. Useful when buyers choose between sizes, colours, pack sizes or wholesale quantities.",
+        "category": "catalogue-variants",
+        "app_type": "storefront",
+        "pricing_model": "free",
+        "price_paise": 0,
+        "version": "1.1.0",
+        "scopes": ["catalogue:read", "catalogue:write"],
+        "extension_slots": ["product_page", "admin"],
+        "compatibility": {"requires_website": True, "min_products": 1, "seller_types": ALL_SELLERS},
+        "benefits": ["Fewer wrong orders and clearer bulk pricing."],
+        "permissions_explained": {
+            "catalogue:read": "Read variants and price breaks.",
+            "catalogue:write": "Store variant display preferences.",
+        },
+        "config_schema": _schema(
+            FIELD("show_price_breaks", "Show bulk price breaks", "boolean", "true"),
+            FIELD("show_stock", "Show variant stock", "boolean", "true"),
+        ),
+        "default_config": {"show_price_breaks": "true", "show_stock": "true"},
+    },
+    {
+        "slug": "b2b-quote-desk",
+        "name": "B2B Quote Desk",
+        "tagline": "Turn wholesale enquiries into trackable quotes.",
+        "description": "Adds a quote request action to wholesale products and gives the seller a structured quote queue. Quotes include quantity, price, validity and buyer details, and can be converted into orders.",
+        "category": "b2b-enquiries-quotations",
+        "app_type": "storefront",
+        "pricing_model": "monthly",
+        "price_paise": 49900,
+        "trial_days": 14,
+        "version": "1.2.0",
+        "scopes": ["catalogue:read", "enquiries:read", "enquiries:write", "orders:read"],
+        "extension_slots": ["product_page", "account", "admin"],
+        "compatibility": {"requires_website": True, "sales_modes": ["wholesale"], "seller_types": ["wholesale_supplier", "manufacturer", "distributor", "brand"]},
+        "benefits": ["Stops wholesale deals from getting lost in chat."],
+        "permissions_explained": {
+            "catalogue:read": "Read MOQ, wholesale price and stock.",
+            "enquiries:read": "Read quote requests.",
+            "enquiries:write": "Create and update quotes.",
+            "orders:read": "Convert accepted quotes into orders.",
+        },
+        "config_schema": _schema(
+            FIELD("min_order_value_paise", "Minimum quote value (paise)", "number", "500000"),
+            FIELD("validity_days", "Quote validity (days)", "number", "7"),
+            FIELD("message", "Buyer message", "text", "Request a wholesale quote for this product."),
+        ),
+        "default_config": {"min_order_value_paise": "500000", "validity_days": "7", "message": "Request a wholesale quote for this product."},
+    },
+    {
+        "slug": "customer-crm",
+        "name": "Customer CRM",
+        "tagline": "Know who buys, who repeats and who needs a nudge.",
+        "description": "Builds a customer list from website orders and shows order count, lifetime value, last order and city. Sellers can add notes and follow-up tags without leaving MinuteWay.",
+        "category": "customer-crm",
+        "app_type": "dashboard",
+        "pricing_model": "monthly",
+        "price_paise": 39900,
+        "trial_days": 14,
+        "version": "1.1.0",
+        "scopes": ["orders:read", "customers:read", "customers:write", "profile:read"],
+        "extension_slots": ["account", "order", "admin"],
+        "compatibility": {"requires_orders": True, "seller_types": ALL_SELLERS},
+        "benefits": ["Turns one-time buyers into repeat customers."],
+        "permissions_explained": {
+            "orders:read": "Calculate order count and lifetime value.",
+            "customers:read": "Show buyer name, city and contact details.",
+            "customers:write": "Save seller notes and follow-up tags.",
+            "profile:read": "Show the seller identity in the customer view.",
+        },
+        "config_schema": _schema(
+            FIELD("repeat_window_days", "Repeat customer window (days)", "number", "90"),
+            FIELD("message", "Customer message", "text", "Thank you for shopping with us."),
+        ),
+        "default_config": {"repeat_window_days": "90", "message": "Thank you for shopping with us."},
+    },
+    {
+        "slug": "referral-program",
+        "name": "Referral Programme",
+        "tagline": "Turn loyal buyers into your sales team.",
+        "description": "Gives each buyer a referral code and tracks referred orders. Sellers can configure a reward for the referrer and a welcome benefit for the friend.",
+        "category": "loyalty-referrals",
+        "app_type": "storefront",
+        "pricing_model": "monthly",
+        "price_paise": 29900,
+        "trial_days": 14,
+        "version": "1.0.0",
+        "scopes": ["orders:read", "customers:read", "trust:read"],
+        "extension_slots": ["account", "order", "storefront_header"],
+        "compatibility": {"requires_website": True, "seller_types": ALL_SELLERS},
+        "benefits": ["Lower acquisition cost through word of mouth."],
+        "permissions_explained": {
+            "orders:read": "Match referred orders to the referrer.",
+            "customers:read": "Show referral codes in the buyer account.",
+            "trust:read": "Link rewards to verified orders.",
+        },
+        "config_schema": _schema(
+            FIELD("referrer_reward_paise", "Referrer reward (paise)", "number", "10000"),
+            FIELD("friend_reward_paise", "Friend reward (paise)", "number", "5000"),
+            FIELD("message", "Referral message", "text", "Share your code and both of you save."),
+        ),
+        "default_config": {"referrer_reward_paise": "10000", "friend_reward_paise": "5000", "message": "Share your code and both of you save."},
+    },
+    {
+        "slug": "shipping-rates",
+        "name": "Shipping Rates",
+        "tagline": "Show clear delivery charges before checkout.",
+        "description": "Adds configurable flat-rate and free-shipping thresholds to checkout. Buyers see the delivery charge before placing the order, which reduces surprise cancellations.",
+        "category": "shipping-logistics",
+        "app_type": "checkout",
+        "pricing_model": "free",
+        "price_paise": 0,
+        "version": "1.1.0",
+        "scopes": ["orders:read", "orders:write"],
+        "extension_slots": ["checkout", "order"],
+        "compatibility": {"requires_website": True, "seller_types": PHYSICAL_SELLERS},
+        "benefits": ["Fewer surprises and fewer cancelled orders."],
+        "permissions_explained": {
+            "orders:read": "Read the cart value and delivery city.",
+            "orders:write": "Store the shipping charge on the order.",
+        },
+        "config_schema": _schema(
+            FIELD("flat_rate_paise", "Flat shipping rate (paise)", "number", "9900"),
+            FIELD("free_above_paise", "Free shipping above (paise)", "number", "99900"),
+        ),
+        "default_config": {"flat_rate_paise": "9900", "free_above_paise": "99900"},
+    },
+    {
+        "slug": "delivery-tracker",
+        "name": "Delivery Tracker",
+        "tagline": "Give buyers a clear delivery timeline.",
+        "description": "Adds a courier and tracking timeline to the order page. Sellers can update status, courier and tracking number, and buyers see the latest update without calling.",
+        "category": "shipping-logistics",
+        "app_type": "storefront",
+        "pricing_model": "free",
+        "price_paise": 0,
+        "version": "1.2.0",
+        "scopes": ["orders:read", "orders:write"],
+        "extension_slots": ["order", "account"],
+        "compatibility": {"requires_website": True, "requires_orders": True, "seller_types": PHYSICAL_SELLERS},
+        "benefits": ["Fewer 'where is my order' calls."],
+        "permissions_explained": {
+            "orders:read": "Read order status and tracking details.",
+            "orders:write": "Store courier and tracking updates.",
+        },
+        "config_schema": _schema(
+            FIELD("show_courier", "Show courier name", "boolean", "true"),
+            FIELD("message", "Tracking message", "text", "Track your parcel from dispatch to delivery."),
+        ),
+        "default_config": {"show_courier": "true", "message": "Track your parcel from dispatch to delivery."},
+    },
+    {
+        "slug": "gst-invoice",
+        "name": "GST Invoice",
+        "tagline": "Give business buyers a proper GST invoice.",
+        "description": "Adds a GST invoice action to website orders. The invoice uses the seller's GSTIN, order items and payment status, and can be printed or saved as PDF.",
+        "category": "analytics-reporting",
+        "app_type": "storefront",
+        "pricing_model": "free",
+        "price_paise": 0,
+        "version": "1.1.0",
+        "scopes": ["orders:read", "profile:read"],
+        "extension_slots": ["order", "account"],
+        "compatibility": {"requires_website": True, "requires_orders": True, "seller_types": ALL_SELLERS},
+        "benefits": ["Makes the storefront usable for business buyers."],
+        "permissions_explained": {
+            "orders:read": "Read order items, tax and totals.",
+            "profile:read": "Read your GSTIN and business address.",
+        },
+        "config_schema": _schema(
+            FIELD("invoice_note", "Invoice note", "text", "Thank you for your business."),
+        ),
+        "default_config": {"invoice_note": "Thank you for your business."},
+    },
+    {
+        "slug": "sales-analytics",
+        "name": "Sales Analytics",
+        "tagline": "See what actually sells and where it comes from.",
+        "description": "Adds a seller dashboard with revenue, orders, average order value, top products, top cities and app-attributed fees. Recommendations are based on real orders, not vanity metrics.",
+        "category": "analytics-reporting",
+        "app_type": "dashboard",
+        "pricing_model": "free",
+        "price_paise": 0,
+        "version": "1.1.0",
+        "scopes": ["orders:read", "catalogue:read", "customers:read"],
+        "extension_slots": ["admin"],
+        "compatibility": {"requires_orders": True, "seller_types": ALL_SELLERS},
+        "benefits": ["Decisions based on real sales, not guesswork."],
+        "permissions_explained": {
+            "orders:read": "Calculate revenue, orders and fees.",
+            "catalogue:read": "Rank products by sales.",
+            "customers:read": "Group orders by city and repeat status.",
+        },
+        "config_schema": _schema(
+            FIELD("default_range_days", "Default date range (days)", "number", "30"),
+        ),
+        "default_config": {"default_range_days": "30"},
+    },
+    {
+        "slug": "route-planner",
+        "name": "Route Planner",
+        "tagline": "Plan delivery routes for bulk orders.",
+        "description": "Groups orders by city and pincode and suggests a delivery sequence for the day. Useful for distributors, wholesalers and manufacturers with their own delivery vehicles.",
+        "category": "shipping-logistics",
+        "app_type": "dashboard",
+        "pricing_model": "monthly",
+        "price_paise": 49900,
+        "trial_days": 14,
+        "version": "1.1.0",
+        "scopes": ["orders:read", "customers:read", "profile:read"],
+        "extension_slots": ["admin", "order"],
+        "compatibility": {
+            "requires_orders": True,
+            "seller_types": ["distributor", "wholesale_supplier", "manufacturer"],
+        },
+        "benefits": ["Lower delivery cost per order for self-managed fleets."],
+        "permissions_explained": {
+            "orders:read": "Read delivery addresses and order values.",
+            "customers:read": "Contact buyers on the route.",
+            "profile:read": "Use your warehouse city as the starting point.",
+        },
+        "config_schema": _schema(
+            FIELD("start_city", "Start city", "text", ""),
+            FIELD("max_stops", "Maximum stops per route", "number", "20"),
+        ),
+        "default_config": {"start_city": "", "max_stops": "20"},
+    },
+    {
+        "slug": "payment-gateway",
+        "name": "Online Payment Gateway",
+        "tagline": "Collect online payments with a verifiable record.",
+        "description": "Connects an online payment provider to checkout. Orders move from pending to paid when the provider confirms, and every payment creates a trust record.",
+        "category": "payments",
+        "app_type": "checkout",
+        "pricing_model": "commission",
+        "price_paise": 200,
+        "trial_days": 0,
+        "version": "1.0.0",
+        "scopes": ["orders:read", "orders:write", "trust:write"],
+        "extension_slots": ["checkout", "order"],
+        "compatibility": {"requires_website": True, "seller_types": ALL_SELLERS},
+        "benefits": ["Faster settlement and a verifiable payment trail."],
+        "permissions_explained": {
+            "orders:read": "Read the order amount.",
+            "orders:write": "Mark the order paid after provider confirmation.",
+            "trust:write": "Create a payment trust record.",
+        },
+        "config_schema": _schema(
+            FIELD("provider", "Provider", "select", "razorpay"),
+            FIELD("merchant_id", "Merchant ID", "text", ""),
+            FIELD("webhook_secret", "Webhook secret", "password", ""),
+        ),
+        "default_config": {"provider": "razorpay", "merchant_id": "", "webhook_secret": ""},
+    },
+    {
+        "slug": "whatsapp-campaigns",
+        "name": "WhatsApp Campaigns",
+        "tagline": "Send opt-in offers to past buyers.",
+        "description": "Builds audience lists from website orders and lets the seller send opt-in WhatsApp campaigns. Every message links back to a product or the storefront.",
+        "category": "marketing-communication",
+        "app_type": "dashboard",
+        "pricing_model": "monthly",
+        "price_paise": 49900,
+        "trial_days": 14,
+        "version": "1.0.0",
+        "scopes": ["customers:read", "orders:read", "catalogue:read", "profile:read"],
+        "extension_slots": ["admin"],
+        "compatibility": {"requires_orders": True, "seller_types": ALL_SELLERS},
+        "benefits": ["Repeat sales from buyers who already know you."],
+        "permissions_explained": {
+            "customers:read": "Build opt-in audience lists.",
+            "orders:read": "Segment by last order and value.",
+            "catalogue:read": "Attach a product to the message.",
+            "profile:read": "Use your business name in the message.",
+        },
+        "config_schema": _schema(
+            FIELD("message", "Default campaign message", "text", "A new offer is waiting for you."),
+            FIELD("opt_in_only", "Only message opted-in buyers", "boolean", "true"),
+        ),
+        "default_config": {"message": "A new offer is waiting for you.", "opt_in_only": "true"},
+    },
+    {
+        "slug": "product-bundles",
+        "name": "Product Bundles",
+        "tagline": "Sell complementary products together.",
+        "description": "Lets sellers create a simple bundle from existing products and show it on the storefront. Bundles inherit stock and pricing from their components.",
+        "category": "cart-checkout",
+        "app_type": "storefront",
+        "pricing_model": "monthly",
+        "price_paise": 29900,
+        "trial_days": 14,
+        "version": "1.0.0",
+        "scopes": ["catalogue:read", "catalogue:write", "orders:write"],
+        "extension_slots": ["product_page", "checkout"],
+        "compatibility": {"requires_website": True, "min_products": 2, "seller_types": PHYSICAL_SELLERS},
+        "benefits": ["Higher average order value with less discounting."],
+        "permissions_explained": {
+            "catalogue:read": "Read products and stock.",
+            "catalogue:write": "Store bundle definitions.",
+            "orders:write": "Add bundle details to the order.",
+        },
+        "config_schema": _schema(
+            FIELD("discount_percent", "Bundle discount percent", "number", "5"),
+            FIELD("message", "Bundle message", "text", "Buy these together and save."),
+        ),
+        "default_config": {"discount_percent": "5", "message": "Buy these together and save."},
+    },
+    {
+        "slug": "bulk-pricing",
+        "name": "Bulk Pricing",
+        "tagline": "Show wholesale price breaks automatically.",
+        "description": "Displays quantity-based price breaks on product pages and applies the correct price at checkout for wholesale buyers. Reduces manual quoting for common bulk quantities.",
+        "category": "catalogue-variants",
+        "app_type": "storefront",
+        "pricing_model": "free",
+        "price_paise": 0,
+        "version": "1.0.0",
+        "scopes": ["catalogue:read", "orders:read", "orders:write"],
+        "extension_slots": ["product_page", "checkout"],
+        "compatibility": {"requires_website": True, "sales_modes": ["wholesale"], "seller_types": ["wholesale_supplier", "manufacturer", "distributor", "brand"]},
+        "benefits": ["Fewer manual quotes for standard bulk orders."],
+        "permissions_explained": {
+            "catalogue:read": "Read MOQ, wholesale price and price breaks.",
+            "orders:read": "Read order quantity.",
+            "orders:write": "Apply the bulk price to the order.",
+        },
+        "config_schema": _schema(
+            FIELD("show_table", "Show price-break table", "boolean", "true"),
+            FIELD("message", "Bulk pricing message", "text", "Buy more, pay less per unit."),
+        ),
+        "default_config": {"show_table": "true", "message": "Buy more, pay less per unit."},
+    },
+]
+
+
+def _developer(db: Session) -> User:
+    user = db.query(User).filter(User.email == "apps@minuteway.local").first()
+    if user:
+        return user
+    user = User(
+        email="apps@minuteway.local",
+        password_hash=hash_password(secrets.token_urlsafe(32)),
+        name="MinuteWay Apps",
+        role="developer",
+    )
+    db.add(user)
+    db.flush()
+    return user
+
+
+def seed_builtin_apps(db: Session) -> None:
+    developer = _developer(db)
+    existing = {row.slug: row for row in db.query(App).all()}
+    for spec in BUILTIN_APPS:
+        app = existing.get(spec["slug"])
+        if app is None:
+            db.add(
+                App(
+                    developer_user_id=developer.id,
+                    slug=spec["slug"],
+                    name=spec["name"],
+                    tagline=spec["tagline"],
+                    description=spec["description"],
+                    category=spec["category"],
+                    website_url="",
+                    status="approved",
+                    scopes=spec["scopes"],
+                    app_type=spec["app_type"],
+                    pricing_model=spec["pricing_model"],
+                    price_paise=spec["price_paise"],
+                    trial_days=spec.get("trial_days", 0),
+                    version=spec["version"],
+                    config_schema=spec["config_schema"],
+                    default_config=spec["default_config"],
+                    extension_slots=spec["extension_slots"],
+                    compatibility=spec["compatibility"],
+                    benefits=spec["benefits"],
+                    permissions_explained=spec["permissions_explained"],
+                    support_email="apps@minuteway.local",
+                    is_builtin=True,
+                )
+            )
+            continue
+        if app.is_builtin or not app.config_schema:
+            app.is_builtin = True
+            app.developer_user_id = developer.id
+            app.name = spec["name"]
+            app.tagline = spec["tagline"]
+            app.description = spec["description"]
+            app.category = spec["category"]
+            app.status = "approved"
+            app.scopes = spec["scopes"]
+            app.app_type = spec["app_type"]
+            app.pricing_model = spec["pricing_model"]
+            app.price_paise = spec["price_paise"]
+            app.trial_days = spec.get("trial_days", 0)
+            app.version = spec["version"]
+            app.config_schema = spec["config_schema"]
+            app.default_config = spec["default_config"]
+            app.extension_slots = spec["extension_slots"]
+            app.compatibility = spec["compatibility"]
+            app.benefits = spec["benefits"]
+            app.permissions_explained = spec["permissions_explained"]
+    db.commit()

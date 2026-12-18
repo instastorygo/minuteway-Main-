@@ -1,0 +1,13 @@
+[project]
+name = "minuteway-backend"
+version = "0.1.0"
+description = "MinuteWay - Discover. Connect. Trust."
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.coverage.run]
+source = ["app"]

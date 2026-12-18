@@ -1,0 +1,55 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: minuteway
+      POSTGRES_USER: minuteway
+      POSTGRES_PASSWORD: minuteway
+    volumes:
+      - ./data/pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U minuteway -d minuteway"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    environment:
+      ENVIRONMENT: production
+      DEBUG: "false"
+      SECRET_KEY: ${SECRET_KEY:-change-me-in-production-please-use-a-long-random-secret}
+      DATABASE_URL: postgresql+psycopg://minuteway:minuteway@db:5432/minuteway
+      CORS_ORIGINS: http://localhost:8080,http://localhost:12000,https://work-1-pkpkfinonascdqqh.prod-runtime.all-hands.dev
+      PUBLIC_BASE_URL: https://work-1-pkpkfinonascdqqh.prod-runtime.all-hands.dev
+      COOKIE_SECURE: "false"
+      SEED_DEMO: ${SEED_DEMO:-false}
+      UPLOAD_DIR: /app/uploads
+      RATE_LIMIT_ENABLED: "true"
+    ports:
+      - "8000:8000"
+      - "12001:8000"
+    volumes:
+      - ./data/uploads:/app/uploads
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "8080:80"
+      - "12000:80"
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1/ >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
