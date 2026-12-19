@@ -33,7 +33,6 @@ The platform follows an IndiaMART-style split:
 cd backend
 source .venv/bin/activate
 alembic upgrade head
-python -m scripts.seed_demo
 uvicorn app.main:app --reload --port 8000
 pytest
 ```
@@ -123,15 +122,6 @@ record in MinuteWay. MinuteWay never captures payment for this flow.
   phone or address. Buyer order history links to `/external-orders/{code}` when
   `OrderOut.external_referral_code` is present.
 
-## Demo accounts
-
-Password: `MinuteWay123!`
-
-- `admin@minuteway.dev`
-- `buyer@minuteway.dev`
-- `weave@minuteway.dev`, `clay@minuteway.dev`, `pack@minuteway.dev`, `retail@minuteway.dev`
-- `dev@minuteway.dev`
-
 ## Environment
 
 Copy `backend/.env.example` to `backend/.env` for local work. Key variables:
@@ -152,7 +142,7 @@ Copy `backend/.env.example` to `backend/.env` for local work. Key variables:
 
 ## Local environment note
 
-If the app returns **Bad Gateway**, Docker has usually stopped. Run `scripts/start.sh` to start the daemon, the compose stack, the keepalive and the watchdog. Compose bind-mounts `./data/pgdata` and `./data/uploads`, so database and uploads survive a daemon restart. If the database is empty, restore demo data with `sudo docker compose exec -T backend python -m scripts.seed_demo` (all demo passwords `MinuteWay123!`).
+If the app returns **Bad Gateway**, Docker has usually stopped. Run `scripts/start.sh` to start the daemon, the compose stack, the keepalive and the watchdog. Compose bind-mounts `./data/pgdata` and `./data/uploads`, so database and uploads survive a daemon restart. Do not restore demo data automatically. Demo seeding is disabled by default and must only be explicitly enabled for isolated local development.
 
 The sandbox runtime has a 20-minute idle timeout (`OH_RUNTIME_IDLE_TIMEOUT_SECONDS=1200`). `scripts/keepalive.sh` creates a no-op reaction event every 10 minutes to keep the runtime alive; `scripts/watchdog.sh` restarts Docker and compose if they stop. A sandbox reset kills all processes, including these scripts. The `~/.bashrc` and `~/.profile` autostart block runs `scripts/start.sh` on the next shell after a reset. For true 24/7 uptime, deploy the app to external hosting instead of relying on the sandbox.
 
