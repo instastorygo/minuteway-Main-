@@ -393,14 +393,7 @@ def main() -> None:
 
         db.commit()
         print("Demo data ready.")
-        print(f"Admin:     admin@minuteway.dev / {PASSWORD}")
-        print(f"Buyer:     buyer@minuteway.dev / {PASSWORD}")
-        print(f"Seller:    weave@minuteway.dev / {PASSWORD}")
-        print(f"Seller:    clay@minuteway.dev / {PASSWORD}")
-        print(f"Seller:    pack@minuteway.dev / {PASSWORD}")
-        print(f"Seller:    retail@minuteway.dev / {PASSWORD}")
-        print(f"Developer: dev@minuteway.dev / {PASSWORD}")
-        print(f"Buyer id:  {buyer.id}")
+        print("Demo accounts created or verified. Use locally configured credentials.")
     finally:
         db.close()
 
