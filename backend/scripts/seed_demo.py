@@ -11,7 +11,7 @@ from app.core.security import hash_password
 from app.models import App, AppInstallation, Catalogue, CatalogueItem, Category, OAuthClient, Order, OrderEvent, OrderItem, Product, ProductImage, ProductVariant, Seller, SellerWebsite, SiteReview, SiteVisit, User
 from app.services.seed import seed_reference_data
 
-PASSWORD = os.getenv("DEMO_PASSWORD", "MinuteWay123!")
+
 UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", "./uploads")) / "products"
 
 PALETTES = [
@@ -20,7 +20,23 @@ PALETTES = [
     ("#475569", "#1e293b", "Dinner Set"), ("#a16207", "#713f12", "Kraft Box"),
     ("#166534", "#14532d", "Paper Bag"), ("#7c3aed", "#4c1d95", "Kurta"),
 ]
+APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
 
+if APP_ENV in {"production", "prod"}:
+    raise RuntimeError("Demo seeding is disabled in production.")
+
+if os.getenv("ALLOW_DEMO_SEED", "").strip().lower() != "true":
+    raise RuntimeError(
+        "Demo seeding is disabled. Set ALLOW_DEMO_SEED=true "
+        "for local development only."
+    )
+
+PASSWORD = os.getenv("DEMO_PASSWORD", "").strip()
+
+if len(PASSWORD) < 16:
+    raise RuntimeError(
+        "Set DEMO_PASSWORD to a secure password of at least 16 characters."
+    )
 
 def svg_placeholder(name: str, label: str, index: int) -> str:
     start, end, short = PALETTES[index % len(PALETTES)]
