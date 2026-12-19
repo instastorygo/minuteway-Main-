@@ -31,3 +31,9 @@ dist/
 .DS_Store
 .idea/
 .vscode/
+
+# Logs
+*.log
+
+# Local runtime data
+data/
