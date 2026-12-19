@@ -24,10 +24,10 @@ export default function Home() {
         <div className="container hero-grid">
           <div>
             <span className="hero-eyebrow">B2B + B2C discovery</span>
-            <h1>Find the right <span>supplier</span>,<br />not just another listing.</h1>
+            <h1>Meet the businesses<br />behind the <span>products.</span></h1>
             <p className="lead">
-              Discover local shops, wholesalers, manufacturers and artisans. Compare catalogues,
-              add products from multiple sellers and send one structured enquiry.
+              Explore business profiles, product catalogues and verified suppliers. Compare offerings,
+              connect with the right brand and send a structured enquiry — all in one place.
             </p>
             <form
               className="search-bar"
@@ -57,13 +57,13 @@ export default function Home() {
             </div>
           </div>
           <div className="hero-card">
-            <div className="small" style={{ color: '#ffd8c2', fontWeight: 700, letterSpacing: '0.08em' }}>MINUTEWAY NETWORK</div>
-            <h2 style={{ color: 'white', margin: '0.4rem 0 1rem' }}>Built for real business conversations.</h2>
+            <div className="small" style={{ color: '#ffd8c2', fontWeight: 700, letterSpacing: '0.08em' }}>THE MINUTEWAY BUSINESS NETWORK</div>
+            <h2 style={{ color: 'white', margin: '0.4rem 0 1rem' }}>A clearer way to discover and connect.</h2>
             <div className="stat"><span>Active businesses</span><strong>{stats.data?.sellers ?? '—'}</strong></div>
             <div className="stat"><span>Verified sellers</span><strong>{stats.data?.verified_sellers ?? '—'}</strong></div>
             <div className="stat"><span>Live products</span><strong>{stats.data?.products ?? '—'}</strong></div>
             <div className="stat"><span>Enquiries sent</span><strong>{stats.data?.enquiries ?? '—'}</strong></div>
-            <p className="small" style={{ marginTop: '1rem' }}>Enquiries, not orders. Confirm price and delivery directly with the seller.</p>
+            <p className="small" style={{ marginTop: '1rem' }}>Discover on MinuteWay. Enquire directly. Buy through the seller’s own store.</p>
           </div>
         </div>
       </section>
@@ -89,7 +89,7 @@ export default function Home() {
       <section className="section" style={{ background: '#f4f4f4' }}>
         <div className="container">
           <div className="section-head">
-            <div><div className="eyebrow">Featured products</div><h2>Fresh from the network</h2></div>
+            <div><div className="eyebrow">Featured products</div><h2>Products worth discovering</h2></div>
             <Link className="link" to="/discover">Explore catalogue →</Link>
           </div>
           <ErrorNote message={featured.error} />
@@ -104,7 +104,7 @@ export default function Home() {
       <section className="section">
         <div className="container">
           <div className="section-head">
-            <div><div className="eyebrow">Businesses to know</div><h2>Verified and responsive sellers</h2></div>
+            <div><div className="eyebrow">Businesses to know</div><h2>Brands, makers and suppliers</h2></div>
             <Link className="link" to="/discover?view=sellers">See all businesses →</Link>
           </div>
           <div className="grid-3">
@@ -119,11 +119,10 @@ export default function Home() {
             <div className="row-between">
               <div style={{ maxWidth: 680 }}>
                 <div className="eyebrow" style={{ color: '#ffb27a' }}>How MinuteWay works</div>
-                <h2 style={{ color: 'white' }}>One enquiry. The right seller. A clear record.</h2>
+                <h2 style={{ color: 'white' }}>Discover better. Connect directly. Build trust.</h2>
                 <p style={{ color: '#cbd5e1' }}>
-                  Select products from one or more sellers, send an enquiry and continue the
-                  conversation on MinuteWay or WhatsApp. Each seller receives only their own
-                  enquiry, with quantities, variants and price snapshots preserved.
+                  Explore a business catalogue, shortlist products and send a structured enquiry. Each seller
+                  receives only their own enquiry, with quantities, variants and product details preserved.
                 </p>
               </div>
               <Link className="btn btn-amber" to="/discover">Start discovering</Link>

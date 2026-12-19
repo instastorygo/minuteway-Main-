@@ -695,3 +695,70 @@ h1, h2, h3, h4 { letter-spacing: 0; }
 .trust-qr img { width: 110px; height: 110px; border: 1px solid var(--light-grey); border-radius: var(--radius); }
 .trust-product-image { width: 100%; max-height: 280px; object-fit: cover; border-radius: var(--radius); margin-bottom: 0.75rem; }
 @media (max-width: 720px) { .trust-grid { grid-template-columns: 1fr; } .site-trust-ledger { grid-template-columns: 1fr 1fr; } }
+
+
+/* MinuteWay business-first catalogue refresh */
+.business-profile-page { max-width: 1180px; }
+.business-cover {
+  min-height: 220px; position: relative; overflow: hidden; border-radius: 24px;
+  padding: 2rem 2.25rem; display: flex; flex-direction: column; justify-content: space-between;
+  color: #fff; background: linear-gradient(115deg, #102d4f 0%, #164d70 52%, #177e78 100%);
+  isolation: isolate;
+}
+.business-cover::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; opacity: .24;
+  background-image: radial-gradient(rgba(255,255,255,.7) .7px, transparent .7px);
+  background-size: 17px 17px; mask-image: linear-gradient(90deg, black, transparent 85%);
+}
+.business-cover-orbit { position: absolute; border: 1px solid rgba(255,255,255,.18); border-radius: 50%; pointer-events: none; }
+.business-cover-orbit-one { width: 420px; height: 420px; right: 7%; top: -230px; }
+.business-cover-orbit-two { width: 300px; height: 300px; right: 13%; top: -170px; }
+.business-cover-label { font-size: .72rem; font-weight: 800; letter-spacing: .16em; color: #b8e5df; }
+.business-cover-caption { font-size: clamp(1.5rem, 3vw, 2.3rem); font-weight: 750; letter-spacing: -.04em; }
+.business-profile-card {
+  position: relative; margin: -1px 1.1rem 2.4rem; padding: 0 1.5rem 1.4rem;
+  background: #fff; border: 1px solid #e5eaf0; border-top: 0; border-radius: 0 0 22px 22px;
+  box-shadow: 0 14px 38px rgba(20, 47, 74, .07);
+}
+.business-profile-main { display: flex; align-items: flex-end; gap: 1.15rem; padding-top: 1.25rem; }
+.business-avatar { flex: 0 0 auto; padding: 5px; background: #fff; border: 1px solid #e7edf2; border-radius: 20px; margin-top: -3.8rem; box-shadow: 0 8px 22px rgba(20,47,74,.12); }
+.business-avatar > * { border-radius: 15px; }
+.business-profile-copy { min-width: 0; flex: 1; }
+.business-name-row { gap: .7rem; }
+.business-name-row h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.25rem); }
+.business-meta { display: flex; flex-wrap: wrap; gap: .45rem; color: #748293; font-size: .83rem; margin-top: .35rem; }
+.business-profile-copy p { margin: .7rem 0 0; max-width: 780px; }
+.business-profile-actions { display: flex; flex-wrap: wrap; gap: .55rem; margin: 1.15rem 0 0; }
+.business-stats { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); margin-top: 1.4rem; padding: 1.1rem 0; border-top: 1px solid #edf0f3; border-bottom: 1px solid #edf0f3; }
+.business-stats div { display: grid; gap: .12rem; padding: 0 1rem; border-right: 1px solid #edf0f3; }
+.business-stats div:first-child { padding-left: 0; }
+.business-stats div:last-child { border: 0; }
+.business-stats strong { font-size: 1.5rem; color: #163b5d; letter-spacing: -.04em; }
+.business-stats span { color: #7b8794; font-size: .78rem; }
+.business-details-strip { display: flex; flex-wrap: wrap; gap: .6rem 1.2rem; padding-top: 1rem; color: #718092; font-size: .8rem; }
+.business-details-strip a { color: #176b72; font-weight: 700; }
+.business-catalogues, .business-products-section { margin: 2.2rem 0; }
+.business-section-heading { display: flex; align-items: end; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.business-section-heading .eyebrow { color: #178078; font-size: .68rem; font-weight: 850; letter-spacing: .14em; }
+.business-section-heading h2 { margin: .25rem 0 0; font-size: clamp(1.35rem, 2.5vw, 1.85rem); color: #17334f; }
+.business-catalogue-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: .85rem; }
+.business-catalogue-card { display: flex; align-items: center; gap: .85rem; padding: 1rem; border: 1px solid #e5ebef; border-radius: 16px; background: #fff; transition: .18s ease; }
+.business-catalogue-card:hover { border-color: #9acac3; transform: translateY(-2px); box-shadow: 0 10px 24px rgba(19,62,79,.07); }
+.business-catalogue-icon { width: 42px; height: 42px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 13px; background: #eaf5f2; color: #14756d; font-size: 1.3rem; }
+.business-catalogue-content { display: grid; gap: .2rem; min-width: 0; flex: 1; }
+.business-catalogue-content strong { color: #1c3852; }
+.business-catalogue-content small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.business-catalogue-arrow { color: #168078; font-size: 1.1rem; }
+.business-empty { display: grid; gap: .3rem; justify-items: center; padding: 3rem 1rem; border: 1px dashed #ccd8df; border-radius: 18px; color: #758493; background: rgba(255,255,255,.65); }
+.business-empty strong { color: #28465e; font-size: 1.05rem; }
+@media (max-width: 760px) {
+  .business-cover { min-height: 170px; padding: 1.3rem; border-radius: 18px; }
+  .business-profile-card { margin: 0 0 1.8rem; padding: 0 1rem 1rem; border: 1px solid #e5eaf0; border-radius: 0 0 18px 18px; }
+  .business-profile-main { align-items: flex-start; flex-direction: column; gap: .65rem; }
+  .business-avatar { margin-top: -2.5rem; }
+  .business-profile-actions .btn { flex: 1; }
+  .business-stats { grid-template-columns: repeat(2, minmax(0,1fr)); row-gap: .9rem; }
+  .business-stats div:nth-child(2) { border: 0; }
+  .business-stats div:nth-child(3) { padding-left: 0; }
+  .business-catalogue-grid { grid-template-columns: 1fr; }
+}
