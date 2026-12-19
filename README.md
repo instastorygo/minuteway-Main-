@@ -161,7 +161,6 @@ source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
 alembic upgrade head
-python -m scripts.seed_demo
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -179,21 +178,7 @@ App: <http://localhost:5173>
 
 Vite proxies `/api` and `/uploads` to `http://localhost:8000`.
 
-### Demo accounts
-
-All demo passwords are `MinuteWay123!` unless `DEMO_PASSWORD` is set.
-
-| Role | Email |
-| --- | --- |
-| Admin | `admin@minuteway.dev` |
-| Buyer | `buyer@minuteway.dev` |
-| Seller | `weave@minuteway.dev` |
-| Seller | `clay@minuteway.dev` |
-| Seller | `pack@minuteway.dev` |
-| Seller | `retail@minuteway.dev` |
-| Developer | `dev@minuteway.dev` |
-
-Demo data includes fifteen categories, eight products, variants, SVG product images, a published catalogue, verified sellers, one pending verification, two published seller websites and an approved reference app. Sellers span retail, wholesale, manufacturer and artisan business types.
+Demo seeding is optional and disabled by default. Never commit demo credentials or enable demo seeding in production. Follow the seed script's required environment variables for isolated local development.
 
 ---
 
@@ -208,7 +193,7 @@ docker compose up --build
 - API: <http://localhost:8000>
 - PostgreSQL: internal `db:5432`
 
-Set `SEED_DEMO=true` in `backend/.env` to seed demo data on first boot. The backend entrypoint runs `alembic upgrade head` before starting.
+Demo seeding is not enabled by the Docker quick-start. The backend entrypoint runs `alembic upgrade head` before starting.
 
 ---
 
